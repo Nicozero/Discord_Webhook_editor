@@ -39,7 +39,8 @@
 (()=>{
 const $=id=>document.getElementById(id);
 let hooks=JSON.parse(localStorage.getItem('dwe_hooks')||'[]'),selected=0,emojiGroups=[],token='';
-const fields=['username','avatar','message','embedTitle','embedUrl','embedDescription','embedColor','embedImage','embedThumbnail','embedAuthor','embedAuthorUrl','embedAuthorIcon','embedFooter','embedFooterIcon'];\nlet embedFields=[];
+const fields=['username','avatar','message','embedTitle','embedUrl','embedDescription','embedColor','embedImage','embedThumbnail','embedAuthor','embedAuthorUrl','embedAuthorIcon','embedFooter','embedFooterIcon'];
+let embedFields=[];
 const save=()=>localStorage.setItem('dwe_hooks',JSON.stringify(hooks));
 function renderHooks(){ $('hooks').innerHTML='';hooks.forEach((h,i)=>{const d=document.createElement('div');d.className='webhook'+(i===selected?' active':'');d.innerHTML='<strong></strong><small></small>';d.querySelector('strong').textContent=h.name||'Webhook '+(i+1);d.querySelector('small').textContent=h.url.replace(/^https:\/\/discord.com\/api\/webhooks\//,'…/');d.onclick=()=>{selected=i;renderHooks()};const del=document.createElement('button');del.className='danger';del.textContent='×';del.title='Remove webhook';del.style.cssText='float:right;padding:2px 9px';del.onclick=e=>{e.stopPropagation();hooks.splice(i,1);selected=Math.max(0,Math.min(selected,hooks.length-1));save();renderHooks()};d.append(del);$('hooks').append(d)})}
 $('addHook').onclick=()=>{const name=prompt('Webhook name:','My webhook');if(name===null)return;const url=prompt('Paste the Discord webhook URL:');if(!url)return;if(!/^https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\//.test(url.trim())){alert('That does not look like a Discord webhook URL.');return}hooks.push({name:name.trim()||'Webhook '+(hooks.length+1),url:url.trim()});selected=hooks.length-1;save();renderHooks()};

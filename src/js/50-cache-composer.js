@@ -226,7 +226,7 @@ function disableFeature(k){
   if(k==='emb'){embedsState=[newEmbed()];embIdx=0;stateToForm();embedOn=false}
   if(k==='btn'){btnState=[newBtn()];renderBtnRows();btnOn=false}
   if(k==='poll'){pollState=newPoll();renderPollForm();pollOn=false}
-  if(openPanelKey===k){$(PANELS[k].el).classList.remove('open');openPanelKey=null}
+  if(openPanelKey===k){$(PANELS[k].el).classList.remove('open');restoreEditorPanels();openPanelKey=null}
   labelPanels();renderChips();updatePreview();
 }
 Object.keys(PANELS).forEach(k=>{$(PANELS[k].btn).onclick=()=>{closePops();openPanelKey===k?hidePanels():showPanel(k)}});

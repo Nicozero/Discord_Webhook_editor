@@ -508,3 +508,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 .format-tools .fmt{min-width:42px;height:38px;border-radius:8px;background:#3a3c43;color:var(--text);font-size:14px}
 .format-tools .fmt:hover{background:var(--blurple);color:#fff}
 .formatico{font-weight:800;font-size:17px}
+
+.profile-switch{max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 7px;border-radius:6px;background:#383a40;color:var(--icon);font-size:11px;font-weight:700;flex:none}
+.profile-switch:hover{background:#4e5058;color:var(--head)}
+#profilelist{display:flex;flex-direction:column;gap:6px;margin-top:12px;max-height:42vh;overflow:auto}
+.profile-row{display:flex;align-items:center;gap:10px;padding:10px;background:var(--dark);border:1px solid transparent;border-radius:8px}
+.profile-row.active{border-color:var(--blurple)}
+.profile-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+.profile-info b{color:var(--head)}.profile-info small{font-size:12px;color:var(--muted)}
+.profile-actions button{padding:6px 10px;font-size:12px}.profile-current{font-size:11px;color:#aeb5ff;font-weight:700}
+@media(max-width:700px){.profile-switch{max-width:76px;padding:5px;font-size:10px}}

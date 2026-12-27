@@ -25,7 +25,28 @@ function renderAvGrid(){
   });
   if(!store.avatars.length)g.append(el('div',{class:'hint',text:'No saved avatars yet. Add one below.'}));
 }
-$('curav').onclick=()=>{toggleNav(false);closeM('mSettings');$('avstat').textContent='';renderAvGrid();openM('mAvatar')};
+function renderSenderProfiles(){
+  const list=$('senderprofilelist');list.innerHTML='';
+  store.senderProfiles=Array.isArray(store.senderProfiles)?store.senderProfiles:[];
+  store.senderProfiles.forEach((p,i)=>{
+    const active=p.name===store.name&&p.avatar===curAv();
+    const row=el('div',{class:'profile-row'+(active?' active':'')});
+    const img=el('img',{class:'sender-profile-avatar',src:p.avatar||DEFAULT_AV,alt:''});
+    const info=el('div',{class:'profile-info'},el('b',{text:p.name||'Discord'}));
+    const actions=el('div',{class:'profile-actions'});
+    if(active)actions.append(el('span',{class:'profile-current',text:'Current'}));
+    else actions.append(el('button',{class:'ghost',text:'Use',onclick:()=>{store.name=p.name||'Discord';store.avatars=p.avatar?[p.avatar]:[];store.av=0;save();closeM('mSenderProfiles');renderAll();updatePreview()}}));
+    actions.append(el('button',{class:'ghost',text:'Rename',onclick:()=>{const n=(prompt('Rename sender profile',p.name)||'').trim().slice(0,80);if(!n)return;p.name=n;save();renderSenderProfiles()}}));
+    actions.append(el('button',{class:'ghost danger',text:'×',title:'Delete sender profile',onclick:()=>{if(!confirm('Delete saved sender profile?'))return;store.senderProfiles.splice(i,1);save();renderSenderProfiles()}}));
+    row.append(img,info,actions);list.append(row);
+  });
+  $('senderprofilesave').disabled=store.senderProfiles.some(p=>p.name===(store.name||'Discord')&&p.avatar===curAv());
+}
+function openSenderProfiles(){renderSenderProfiles();openM('mSenderProfiles')}
+$('curav').onclick=openSenderProfiles;
+$('senderprofilesave').onclick=()=>{const name=(store.name||'Discord').trim()||'Discord',avatar=curAv();store.senderProfiles=Array.isArray(store.senderProfiles)?store.senderProfiles:[];store.senderProfiles.push({id:profileId(),name,avatar});save();renderSenderProfiles()};
+$('senderprofileavatar').onclick=()=>{closeM('mSenderProfiles');$('avstat').textContent='';renderAvGrid();openM('mAvatar')};
+
 function addAvatar(){
   const u=$('avurl').value.trim(),st=$('avstat');
   if(!/^https?:\/\//i.test(u)){st.style.color='var(--red)';st.textContent='Enter an image URL starting with https://';return}

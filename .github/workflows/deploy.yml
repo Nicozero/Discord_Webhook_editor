@@ -29,7 +29,13 @@ jobs:
 
       - name: Prepare app HTML for D1
         run: |
-          node -e "const fs=require('fs'); const hex=fs.readFileSync('Webhook.html').toString('hex'); fs.writeFileSync('.github/app-publish.sql', \"CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v INTEGER,val TEXT); INSERT OR REPLACE INTO kv(k,v,val) VALUES('app',1,CAST(X'\\"+hex+\\"' AS TEXT));\");"
+          node <<'NODE'
+          const fs = require('fs');
+          const hex = fs.readFileSync('Webhook.html').toString('hex');
+          const sql = `CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v INTEGER,val TEXT);
+          INSERT OR REPLACE INTO kv(k,v,val) VALUES('app',1,CAST(X'${hex}' AS TEXT));`;
+          fs.writeFileSync('.github/app-publish.sql', sql);
+          NODE
 
       - name: Publish app HTML to D1
         uses: cloudflare/wrangler-action@v3

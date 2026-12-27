@@ -2241,7 +2241,6 @@ async function send(){
   const {row,col,body}=buildMsg(m,{ts,cont:g.cont});
   if(!w){col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
   const st=el('div',{class:'st',text:'Connecting to Discord…'});row.classList.add('sending');$('log').append(row);col.append(st);unsent.set(row,w.url);
-  msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
   const fail=text=>{
     st.className='st err';st.textContent=text;
@@ -2272,7 +2271,15 @@ async function send(){
     else{let t='';try{t=(await res.json()).message}catch(e){}fail('Failed ('+res.status+') '+(t||''))}
   }catch(e){clearTimeout(waiting);row.classList.remove('sending');fail(e.timeout?'Discord did not respond within 30 seconds. Check the channel before retrying in case the message arrived.':(e.message==='network'?'The browser could not connect to Discord. Check your connection, browser privacy extensions, or site permissions.':'Request failed: '+(e.message||'unknown network error')+'. Check the channel before retrying in case the message arrived.'))}
   }
-  await post();
+  // Start the network request before resetting the composer. UI cleanup must not
+  // prevent a valid webhook send from being dispatched.
+  const sending=post();
+  try{
+    msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
+  }catch(uiError){
+    console.error('Composer reset after send failed:',uiError);
+  }
+  await sending;
 }
 
 /* ---------- webhook tools and raw payload ---------- */

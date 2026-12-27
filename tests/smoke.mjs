@@ -3,19 +3,19 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.equal(scripts.length, 1, 'expected one inline application script');
 new vm.Script(scripts[0][1], { filename: 'index.html inline script' });
 
-assert.match(html, /<option value="bot">Bot token<\\/option>/);
-assert.match(html, /<option value="user">User token<\\/option>/);
+assert.match(html, /<option value="bot">Bot token<\/option>/);
+assert.match(html, /<option value="user">User token<\/option>/);
 assert.match(html, /maxRateLimitRetries=3/);
-assert.match(html, /AbortController\\(\\)/);
+assert.match(html, /AbortController\(\)/);
 assert.match(html, /Forget token/);
 assert.match(html, /schemaVersion:1/);
 assert.match(html, /function validWebhookUrl/);
-assert.match(html, /store\\.webhooks\\.some\\(x=>x\\.url===w\\.url\\)/);
-assert.doesNotMatch(html, /localStorage\\.setItem\\([^)]*(?:auth|rawTok|token)/i);
+assert.match(html, /store\.webhooks\.some\(x=>x\.url===w\.url\)/);
+assert.doesNotMatch(html, /localStorage\.setItem\([^)]*(?:auth|rawTok|token)/i);
 
 const start = html.indexOf('function validWebhookUrl');
 const end = html.indexOf('function safeBackupTemplate', start);

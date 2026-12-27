@@ -545,7 +545,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 .editor-section{padding:14px 0;border-top:1px solid var(--line)}.editor-section h3{margin:0 0 12px;color:var(--head);font-size:15px;font-weight:700}.editor-section>label{margin-top:10px}.editor-danger{padding:14px 0;border-top:1px solid var(--line)}
 #mobileEditor{display:none}
 @media(max-width:700px){
- #mobileEditor.open{display:flex;position:fixed;inset:0;z-index:60;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ #mobileEditor.open{display:flex;position:fixed;inset:0 0 auto;z-index:60;height:var(--vh,100dvh);flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
  .mobile-editor-head{height:54px;min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
  .mobile-editor-head strong{font-size:16px;color:var(--head)}.mobile-editor-head button{background:none;color:var(--link);padding:8px 4px;font-size:15px}.mobile-editor-head #mobileEditorDone{font-weight:700}
  #mobileEditorContent{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 28px}

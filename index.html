@@ -497,15 +497,22 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
  #plus{width:40px;height:44px;margin-right:2px}
  #plusbackdrop{position:fixed;inset:0;z-index:49;background:#0008;opacity:0;pointer-events:none;transition:opacity .2s}
  #plusbackdrop.open{display:block;opacity:1;pointer-events:auto}
- #plusmenu{position:fixed;z-index:50;left:0;right:0;bottom:0;width:100%;max-height:min(72vh,560px);overflow:auto;padding:8px 12px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:20px 20px 0 0;background:#232428;box-shadow:0 -12px 40px #0006;transform:translateY(18px)}
+ #plusmenu{position:fixed;z-index:50;left:0;right:0;bottom:0;width:100%;max-height:min(66vh,520px);overflow-y:auto;overscroll-behavior:contain;padding:12px 16px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:22px 22px 0 0;background:#232428;box-shadow:0 -12px 40px #0006;transform:translateY(18px)}
  #plusmenu.open{display:block;animation:plusSheetIn .22s cubic-bezier(.2,.8,.2,1) forwards}
  @keyframes plusSheetIn{to{opacity:1;transform:translateY(0)}}
- .plushead{padding:3px 8px 12px;font-size:15px}
- .plusgrab{display:block;width:34px;height:4px;border-radius:9px;background:#5c5f68;position:absolute;top:7px;left:calc(50% - 17px)}
+ .plushead{padding:6px 4px 16px;font-size:15px}
+ .plusgrab{display:block;width:36px;height:4px;border-radius:9px;background:#5c5f68;position:absolute;top:7px;left:calc(50% - 18px)}
  .plushead strong{padding-top:12px}
  .plusclose{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#383a40;color:var(--icon);font-size:23px;padding:0}
- .plusitem{min-height:62px;padding:9px 8px!important}
- .plusico{width:42px;height:42px}
+ .plusmenu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .plusitem{min-height:94px!important;display:flex!important;flex-direction:column;justify-content:center;gap:8px;padding:10px 4px!important;border-radius:14px!important;background:#2b2d33!important;text-align:center!important}
+ .plusitem:active{background:#3a3d46!important;transform:scale(.97)}
+ .plusitem>span:last-child{align-items:center;gap:0}
+ .plusitem b{font-size:12px;font-weight:600}
+ .plusitem small{display:none}
+ .plusico{width:48px;height:48px;border-radius:50%;font-size:23px}
+ .format-tools{padding:10px 4px 4px;justify-content:center}
+ .format-tools .fmt{flex:1;max-width:64px}
 }
 @media(prefers-reduced-motion:reduce){#plusmenu,#plusbackdrop{animation:none!important;transition:none!important}}
 
@@ -627,13 +634,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
       <div id="plusbackdrop" aria-hidden="true"></div>
       <div class="pop" id="plusmenu" role="menu" aria-label="Add to message">
         <div class="plushead"><span class="plusgrab"></span><strong>Add to message</strong><button type="button" class="plusclose" id="plusclose" aria-label="Close">×</button></div>
-        <button class="plusitem" id="mfile" role="menuitem"><span class="plusico fileico">↥</span><span><b>File</b><small>Upload an image or document</small></span></button>
+        <div class="plusmenu-grid"><button class="plusitem" id="mfile" role="menuitem"><span class="plusico fileico">↥</span><span><b>File</b><small>Upload an image or document</small></span></button>
         <button class="plusitem" id="membed" role="menuitem"><span class="plusico embedico">▤</span><span><b>Embed</b><small>Build a rich message card</small></span></button>
         <button class="plusitem" id="mbtns" role="menuitem"><span class="plusico buttonico">▣</span><span><b>Buttons</b><small>Add link buttons to your message</small></span></button>
         <button class="plusitem" id="mpoll" role="menuitem"><span class="plusico pollico">☷</span><span><b>Poll</b><small>Ask a question with answers</small></span></button>
         <button class="plusitem" id="mopts" role="menuitem"><span class="plusico optsico">⚙</span><span><b>Options</b><small>Configure delivery and mentions</small></span></button>
         <button class="plusitem" id="aabtn" role="menuitem" aria-expanded="false"><span class="plusico formatico">Aa</span><span><b>Formatting</b><small>Bold, italic, spoiler and code</small></span></button>
-        <div class="format-tools" id="formattools" hidden><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
+        </div><div class="format-tools" id="formattools" hidden><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
       </div>
 
       <div class="box">
@@ -1762,7 +1769,17 @@ function closePops(keep){
   document.querySelectorAll('.etarget').forEach(x=>x.classList.remove('etarget'));
   if(!keep&&kbEl){kbEl.setAttribute('inputmode','text');kbEl=null}
 }
-$('plus').onclick=e=>{e.stopPropagation();const o=$('plusmenu').classList.contains('open');closePops();if(!o){$('plusmenu').classList.add('open');$('plusbackdrop').classList.add('open');$('plus').setAttribute('aria-expanded','true')}};
+$('plus').onclick=e=>{
+  e.stopPropagation();
+  const o=$('plusmenu').classList.contains('open');
+  closePops();
+  if(!o){
+    if(isTouch())hideKb(msg);
+    $('plusmenu').classList.add('open');
+    $('plusbackdrop').classList.add('open');
+    $('plus').setAttribute('aria-expanded','true');
+  }
+};
 $('plusclose').onclick=closePops;
 $('plusbackdrop').onclick=closePops;
 $('mfile').onclick=()=>{closePops();$('filein').click()};

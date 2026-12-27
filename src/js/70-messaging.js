@@ -161,7 +161,7 @@ renderAll();renderPicker();grow();updatePreview();
 const wide=matchMedia('(min-width:1100px)');
 const dock=()=>['embpanel','btnpanel','pollpanel','optpanel'].forEach(id=>wide.matches?$('side').append($(id)):document.querySelector('footer').insertBefore($(id),$('chips')));
 wide.addEventListener('change',dock);dock();
-document.querySelectorAll('#tbar [data-md]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=e=>{e.stopPropagation();
+document.querySelectorAll('#formattools [data-md]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=e=>{e.stopPropagation();
   const sel=getSelection(),t=sel.rangeCount&&msg.contains(sel.anchorNode)?serializeNode(sel.getRangeAt(0).cloneContents()):'';
   emojiTarget=null;insertText(b.dataset.md+(t||'text')+b.dataset.md)}});
 function loadTpl(t){

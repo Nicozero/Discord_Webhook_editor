@@ -42,39 +42,37 @@
 
   <footer>
     <div id="embpanel">
+      <div class="editor-intro"><strong>Rich embed</strong><span>Build a card that appears with your message.</span></div>
       <div id="embtabs"></div>
-      <label>TITLE</label><input type="text" id="e_title">
-      <label>DESCRIPTION</label><textarea id="e_desc"></textarea>
-      <div class="g2">
-        <div><label>TITLE LINK</label><input type="text" id="e_url" placeholder="https://"></div>
-        <div><label>COLOR</label><input type="color" id="e_color" value="#5865f2"></div>
-        <div><label>AUTHOR NAME</label><input type="text" id="e_aname"></div>
-        <div><label>AUTHOR ICON URL</label><input type="text" id="e_aicon"></div>
-        <div><label>THUMBNAIL URL</label><input type="text" id="e_thumb"></div>
-        <div><label>IMAGE URL</label><input type="text" id="e_image"></div>
-        <div><label>FOOTER TEXT</label><input type="text" id="e_ftext"></div>
-        <div><label>FOOTER ICON URL</label><input type="text" id="e_ficon"></div>
-      </div>
-      <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="e_ts"> Show timestamp</label>
-      <label>FIELDS</label><div id="fields"></div>
-      <div class="row"><button class="ghost" id="addfield">Add field</button><button class="ghost danger" id="rmembed">Remove this embed</button></div>
+      <section class="editor-section"><h3>Content</h3>
+        <label>TITLE</label><input type="text" id="e_title" maxlength="256" placeholder="Give your embed a title">
+        <label>DESCRIPTION</label><textarea id="e_desc" maxlength="4096" placeholder="Write a description..."></textarea>
+        <div class="g2"><div><label>TITLE LINK</label><input type="text" id="e_url" placeholder="https://"></div><div><label>COLOR</label><input type="color" id="e_color" value="#5865f2"></div></div>
+      </section>
+      <section class="editor-section"><h3>Author</h3><label>AUTHOR NAME</label><input type="text" id="e_aname"><label>AUTHOR ICON URL</label><input type="url" id="e_aicon" placeholder="https://"></section>
+      <section class="editor-section"><h3>Media</h3><label>THUMBNAIL URL</label><input type="url" id="e_thumb" placeholder="https://"><label>IMAGE URL</label><input type="url" id="e_image" placeholder="https://"></section>
+      <section class="editor-section"><h3>Footer</h3><label>FOOTER TEXT</label><input type="text" id="e_ftext"><label>FOOTER ICON URL</label><input type="url" id="e_ficon" placeholder="https://"><label class="tgl"><input type="checkbox" id="e_ts"> Show timestamp</label></section>
+      <section class="editor-section"><h3>Fields</h3><div id="fields"></div><button class="ghost" id="addfield">＋ Add field</button></section>
+      <div class="editor-danger"><button class="ghost danger" id="rmembed">Remove this embed</button></div>
     </div>
 
     <div id="btnpanel" class="xpanel">
+      <div class="editor-intro"><strong>Link buttons</strong><span>Buttons open a URL. Webhooks cannot create interactive buttons.</span></div>
       <label>LINK BUTTONS (UP TO 5)</label>
       <div class="hint">Webhooks can only send link buttons, not buttons that do something when clicked.</div>
       <div id="btnrows"></div>
       <div class="row"><button class="ghost" id="addbtn">Add button</button><button class="ghost danger" id="rmbtns">Remove buttons</button></div>
     </div>
     <div id="pollpanel" class="xpanel">
-      <label>QUESTION</label><input type="text" id="p_q" maxlength="300">
+      <div class="editor-intro"><strong>Create poll</strong><span>Add a question and at least two answers.</span></div>
+      <section class="editor-section"><h3>Question</h3><label>QUESTION</label><input type="text" id="p_q" maxlength="300">
       <label>ANSWERS (2 TO 10)</label><div id="p_ans"></div>
-      <div class="row"><button class="ghost" id="addans">+ Add another answer</button></div>
-      <div class="g2">
+      <div class="row"><button class="ghost" id="addans">＋ Add another answer</button></div></section>
+      <section class="editor-section"><h3>Poll settings</h3><div class="g2">
         <div><label>DURATION</label><select id="p_dur"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option><option value="168">1 week</option><option value="336">2 weeks</option></select></div>
         <div><label class="tgl"><input type="checkbox" id="p_multi"> Allow multiple answers</label></div>
       </div>
-      <div class="row" style="margin-top:8px"><button class="ghost danger" id="rmpoll">Remove poll</button></div>
+      </section><div class="editor-danger"><button class="ghost danger" id="rmpoll">Remove poll</button></div>
     </div>
     <div id="optpanel" class="xpanel">
       <label>SEND OPTIONS (NEXT MESSAGE ONLY)</label>
@@ -133,6 +131,7 @@
 
     </div>
   </footer>
+  <section id="mobileEditor" aria-hidden="true"><header class="mobile-editor-head"><button type="button" id="mobileEditorBack">Cancel</button><strong id="mobileEditorTitle">Editor</strong><button type="button" id="mobileEditorDone">Done</button></header><div id="mobileEditorContent"></div></section>
 </main>
 
 <aside id="side"></aside>

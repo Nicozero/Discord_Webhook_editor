@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+assert.equal(scripts.length, 1, 'expected one inline application script');
+new vm.Script(scripts[0][1], { filename: 'index.html inline script' });
+
+assert.match(html, /<option value="bot">Bot token<\/option>/);
+assert.match(html, /<option value="user">User token<\/option>/);
+assert.match(html, /maxRateLimitRetries=3/);
+assert.match(html, /AbortController\(\)/);
+assert.match(html, /Forget token/);
+assert.match(html, /schemaVersion:1/);
+assert.match(html, /function validWebhookUrl/);
+assert.match(html, /store\.webhooks\.some\(x=>x\.url===w\.url\)/);
+assert.doesNotMatch(html, /localStorage\.setItem\([^)]*(?:auth|rawTok|token)/i);
+
+const start = html.indexOf('function validWebhookUrl');
+const end = html.indexOf('function safeBackupTemplate', start);
+assert.ok(start >= 0 && end > start, 'webhook validator must exist');
+const validatorSource = html.slice(start, end);
+const context = { URL };
+vm.runInNewContext(validatorSource + ';globalThis.validWebhookUrl=validWebhookUrl;', context);
+const valid = context.validWebhookUrl;
+assert.equal(valid('https://discord.com/api/webhooks/123456/abc_DEF-123'), true);
+assert.equal(valid('https://discordapp.com/api/v10/webhooks/123456/abc_DEF-123'), true);
+assert.equal(valid('http://discord.com/api/webhooks/123456/token'), false);
+assert.equal(valid('https://discord.com.attacker.example/api/webhooks/123456/token'), false);
+assert.equal(valid('https://discord.com/api/webhooks/123456/token?x=1'), false);
+assert.equal(valid('https://discord.com/api/webhooks/123456/token/extra'), false);
+
+console.log('Smoke tests passed: inline JS syntax, both token modes, bounded requests, and backup URL validation.');

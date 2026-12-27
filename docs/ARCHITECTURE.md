@@ -17,6 +17,14 @@ The browser stores webhook entries, UI preferences, drafts, templates, cached me
 
 Use the application's backup export before clearing browser storage or moving to another browser.
 
+## Discord token handling
+
+The optional server emoji/sticker loader supports both bot-token and user-token modes. The token and authorization header are held only in page memory; they are not included in the persisted application state or webhook backup. **Forget token** clears the active credentials and the in-memory server list. A successful connection replaces the active session only after identity and server-list requests both succeed.
+
+Bot tokens are the supported bot integration method and can access only servers the bot has joined. User-token mode is retained for compatibility, but Discord does not support automating normal user accounts as bots; using a user token may put the account at risk. Prefer a bot token when possible.
+
+Discord REST requests use a 20-second timeout and at most three retries after rate-limit responses. This prevents an indefinitely recurring 429 response from keeping a request alive forever.
+
 Webhook URLs contain posting credentials. Treat them as secrets and keep exported backups private.
 
 ## Features not provided

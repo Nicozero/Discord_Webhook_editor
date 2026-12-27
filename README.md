@@ -16,7 +16,9 @@ A browser-only Discord webhook editor. The complete app is a static HTML page; t
 
 ## Architecture
 
-- `index.html` contains the complete application.
+- `src/template.html`, `src/styles.css`, and ordered `src/js/` files are the development sources.
+- `npm run build` assembles those sources into the single-file production `index.html`.
+- `index.html` remains the complete standalone application deployed to GitHub Pages.
 - GitHub Pages hosts the static file.
 - Browser `localStorage` stores app preferences, webhook entries, drafts, templates and local message history.
 - The browser sends requests directly to Discord.

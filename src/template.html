@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Webhook Sender</title>
+<style>
+<!-- INLINE_STYLES -->
+</style>
+</head>
+<body>
+
+<div id="navbg"></div>
+<div class="nav" id="nav">
+  <nav class="rail" id="rail"></nav>
+  <aside class="chans" id="chans">
+    <div class="chead" id="chead"></div>
+    <div id="chanlist"></div>
+    <div class="userpanel">
+      <img class="avbtn" id="curav" alt="Change avatar" title="Change avatar">
+      <div class="upmid"><input type="text" class="nameinput" id="name" placeholder="Username" title="Change username" autocomplete="off"><small id="upsub">Sending via webhook</small></div>
+      <button class="ibtn" id="setbtn" title="Settings" data-ic="gear"></button>
+    </div>
+  </aside>
+</div>
+
+<main id="mainpane">
+  <header>
+    <button class="ibtn" id="navbtn" title="Servers and channels" data-ic="back"></button>
+    <div class="hwrap">
+      <div class="hrow"><span class="hash" data-ic="hash"></span><b id="chan">No webhook</b><span class="chev" data-ic="right"></span></div>
+      <span class="vsep"></span><span class="topic" id="sub"></span>
+    </div>
+    <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
+  </header>
+
+  <div id="feed">
+    <div class="welcome" id="empty"></div>
+    <div id="log"></div>
+    <div id="preview" hidden></div>
+  </div>
+
+  <footer>
+    <div id="embpanel">
+      <div id="embtabs"></div>
+      <label>TITLE</label><input type="text" id="e_title">
+      <label>DESCRIPTION</label><textarea id="e_desc"></textarea>
+      <div class="g2">
+        <div><label>TITLE LINK</label><input type="text" id="e_url" placeholder="https://"></div>
+        <div><label>COLOR</label><input type="color" id="e_color" value="#5865f2"></div>
+        <div><label>AUTHOR NAME</label><input type="text" id="e_aname"></div>
+        <div><label>AUTHOR ICON URL</label><input type="text" id="e_aicon"></div>
+        <div><label>THUMBNAIL URL</label><input type="text" id="e_thumb"></div>
+        <div><label>IMAGE URL</label><input type="text" id="e_image"></div>
+        <div><label>FOOTER TEXT</label><input type="text" id="e_ftext"></div>
+        <div><label>FOOTER ICON URL</label><input type="text" id="e_ficon"></div>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="e_ts"> Show timestamp</label>
+      <label>FIELDS</label><div id="fields"></div>
+      <div class="row"><button class="ghost" id="addfield">Add field</button><button class="ghost danger" id="rmembed">Remove this embed</button></div>
+    </div>
+
+    <div id="btnpanel" class="xpanel">
+      <label>LINK BUTTONS (UP TO 5)</label>
+      <div class="hint">Webhooks can only send link buttons, not buttons that do something when clicked.</div>
+      <div id="btnrows"></div>
+      <div class="row"><button class="ghost" id="addbtn">Add button</button><button class="ghost danger" id="rmbtns">Remove buttons</button></div>
+    </div>
+    <div id="pollpanel" class="xpanel">
+      <label>QUESTION</label><input type="text" id="p_q" maxlength="300">
+      <label>ANSWERS (2 TO 10)</label><div id="p_ans"></div>
+      <div class="row"><button class="ghost" id="addans">+ Add another answer</button></div>
+      <div class="g2">
+        <div><label>DURATION</label><select id="p_dur"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option><option value="168">1 week</option><option value="336">2 weeks</option></select></div>
+        <div><label class="tgl"><input type="checkbox" id="p_multi"> Allow multiple answers</label></div>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="ghost danger" id="rmpoll">Remove poll</button></div>
+    </div>
+    <div id="optpanel" class="xpanel">
+      <label>SEND OPTIONS (NEXT MESSAGE ONLY)</label>
+      <label class="tgl"><input type="checkbox" id="o_tts"> Text-to-speech</label>
+      <label class="tgl"><input type="checkbox" id="o_silent"> Send silently (no notification)</label>
+      <label class="tgl"><input type="checkbox" id="o_noemb"> Hide link previews</label>
+      <label>ALLOWED MENTIONS</label>
+      <label class="tgl"><input type="checkbox" id="o_m_every" checked> @everyone and @here</label>
+      <label class="tgl"><input type="checkbox" id="o_m_roles" checked> Roles</label>
+      <label class="tgl"><input type="checkbox" id="o_m_users" checked> Users</label>
+      <label>THREAD OR FORUM POST</label>
+      <input type="text" id="o_tid" placeholder="Post in an existing thread: thread ID or link">
+      <input type="text" id="o_tname" placeholder="Or start a new forum post with this title" style="margin-top:6px">
+      <input type="text" id="o_tags" placeholder="Forum tag IDs for a new post, separated by commas" style="margin-top:6px">
+      <div class="hint">Mention and thread settings stay until you change them.</div>
+    </div>
+    <div class="chips" id="chips" hidden></div>
+
+    <div id="editbar" hidden><span>Editing a sent message. Press Send to save.</span><button class="ghost" id="editcancel">Cancel</button></div>
+    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button data-go="mfile">File</button><button data-go="membed">Embed</button><button data-go="mbtns">Buttons</button><button data-go="mpoll">Poll</button><button data-go="mopts">Options</button><button id="tplbtn">Templates</button></div>
+    <div class="composer">
+      <div class="pop" id="ac"></div>
+      <div id="count" role="status" hidden></div>
+      <div class="pop" id="plusmenu">
+      <button id="mfile">Upload a file</button>
+      <button id="membed">Add embed</button>
+      <button id="mbtns">Add buttons</button>
+      <button id="mpoll">Create poll</button>
+      <button id="mopts">Send options</button>
+    </div>
+
+      <div class="box">
+        <div id="files"></div>
+        <div class="bar" id="bar">
+          <button class="ibtn" id="plus" title="Attach or add embed" data-ic="addc"></button>
+          <input type="file" id="filein" multiple hidden>
+          <div class="inwrap"><div id="message" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Message" spellcheck="true"></div><button class="ibtn" id="emojibtn" title="Emoji" data-ic="mood"></button></div>
+          <button class="ibtn" id="send" title="Send" data-ic="send"></button>
+        </div>
+      </div>
+      <div class="pop" id="picker">
+        <div class="pgrab" id="pgrab"></div>
+        <div class="ptabs" id="seg"><button data-t="emoji" class="on">Emoji</button><button data-t="stickers">Stickers</button></div>
+        <div class="ptop">
+          <div class="sbox"><input type="text" id="search" placeholder="Find the perfect emoji" autocomplete="off"><span class="mag" data-ic="search"></span></div>
+          <div class="tonewrap"><button class="tonebtn" id="tonebtn" title="Skin tone"></button><div class="tonepop" id="tones"></div></div>
+        </div>
+        <div class="pbody"><div class="pbar"><div id="prail"></div><button class="ibtn" id="pback" title="Delete" data-ic="backspace"></button></div><div id="grid"></div></div>
+        <div class="pfoot"><div class="pprev" id="pprev"></div></div>
+        <div class="tonemenu" id="tonemenu"></div>
+      </div>
+
+    </div>
+  </footer>
+</main>
+
+<aside id="side"></aside>
+
+<div class="ov" id="mSettings"><div class="dlg">
+  <h2>Settings</h2>
+  <label>EMOJI</label>
+  <label class="tgl"><input type="checkbox" id="animtoggle"> Play animated emoji in the emoji picker</label>
+  <div class="hint">Off by default to save bandwidth: animated emoji in the picker stay still until you hover over them. Chat, preview and the message box always animate.</div>
+  <button class="ghost" id="tokbtn">Load server emoji and stickers</button>
+  <label>WEBHOOK</label>
+  <div class="row"><button class="ghost" id="toolsbtn">Webhook tools</button><button class="ghost" id="rawbtn">Raw payload</button></div>
+  <label>LOADED EMOJI SERVERS</label>
+  <div id="srvmanage"></div>
+  <button class="ghost danger" id="srvrm" disabled style="margin-top:6px">Remove selected from picker</button>
+  <label>INTERFACE</label>
+  <label class="tgl" for="uisize" style="justify-content:space-between"><span>UI size</span><span id="uival">100%</span></label>
+  <div class="row"><input type="range" id="uisize" min="70" max="150" step="5" value="100"><button class="ghost" id="uireset">Reset</button></div>
+  <label>SENT MESSAGES</label>
+  <select id="ttlsel"><option value="-1">Until Discord stops allowing edits</option><option value="0">Do not keep</option><option value="1">Keep for 1 hour</option><option value="6">Keep for 6 hours</option><option value="24">Keep for 24 hours</option><option value="72">Keep for 3 days</option><option value="168">Keep for 7 days</option></select>
+  <div class="hint">Messages you send are remembered in this browser (the latest 300), so after a reload you can still edit or delete them. A message is dropped when Discord says it can no longer be edited, or when your chosen time runs out.</div>
+  <label>BACKUP (CONTAINS YOUR WEBHOOK URLS, KEEP IT PRIVATE)</label>
+  <div class="row"><button class="ghost" id="expbtn">Export</button><button class="ghost" id="impbtn">Import</button><input type="file" id="impfile" accept=".json" hidden></div>
+  <div class="status" id="impstat"></div>
+  <label>WEBHOOKS</label>
+  <div class="hint">Search saved webhooks by channel, server, name, or URL. Tick webhooks to remove them, use the arrows to reorder, or press the pencil to rename.</div>
+  <input type="text" id="whsearch" placeholder="Search saved webhooks" autocomplete="off">
+  <div id="whlist"></div>
+  <div class="acts"><button class="ghost danger" id="whrm" disabled>Remove selected</button><button class="ghost" data-close>Close</button></div>
+</div></div>
+
+<div class="ov" id="mTools"><div class="dlg">
+  <h2>Webhook tools</h2>
+  <div class="hint" id="t_info"></div>
+  <label>DEFAULT NAME</label>
+  <div class="row"><input type="text" id="t_name"><button id="t_rename">Save</button></div>
+  <label>DEFAULT AVATAR</label>
+  <div class="row"><input type="file" id="t_avfile" accept="image/*"><button id="t_setav">Set</button></div>
+  <label>DANGER ZONE</label>
+  <button class="ghost danger" id="t_del">Delete this webhook from Discord</button>
+  <div class="status" id="t_stat"></div>
+  <div class="acts"><button class="ghost" data-close>Close</button></div>
+</div></div>
+
+<div class="ov" id="mRaw"><div class="dlg">
+  <h2>Raw payload</h2>
+  <div class="hint">Send any JSON to the webhook, including Slack-style and GitHub-style payloads.</div>
+  <label>ENDPOINT</label>
+  <select id="r_ep"><option value="std">Standard (Discord JSON)</option><option value="slack">Slack-compatible</option><option value="github">GitHub-compatible</option></select>
+  <label>GITHUB EVENT NAME (GITHUB ONLY)</label><input type="text" id="r_gh" value="ping">
+  <label class="tgl"><input type="checkbox" id="r_wait" checked> Wait for the response</label>
+  <label>JSON</label><textarea id="r_body" rows="8" style="font-family:Consolas,monospace;font-size:13px">{"content":"Hello from a raw payload"}</textarea>
+  <pre id="r_out" style="white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--muted);margin:8px 0 0;max-height:160px;overflow:auto"></pre>
+  <div class="acts"><button class="ghost" data-close>Close</button><button id="r_send">Send</button></div>
+</div></div>
+
+<div class="ov" id="mRename"><div class="dlg">
+  <h2>Rename channel</h2>
+  <label>CHANNEL NAME</label><input type="text" id="rn_ch" autocomplete="off">
+  <label>SERVER NAME (APPLIES TO THE WHOLE SERVER)</label><input type="text" id="rn_sv" autocomplete="off">
+  <div class="acts"><button class="ghost" id="rn_reset">Reset names</button><button class="ghost" data-close>Cancel</button><button id="rn_save">Save</button></div>
+</div></div>
+
+<div class="ov" id="mDelete"><div class="dlg">
+  <h2>Delete Message</h2>
+  <div style="font-size:14px;color:var(--text)">Are you sure you want to delete this message?</div>
+  <div id="delprev"></div>
+  <div class="acts"><button class="ghost" data-close>Cancel</button><button id="delgo" style="background:var(--red)">Delete</button></div>
+</div></div>
+
+<div class="ov" id="mSheet"><div class="sheet"><div class="grab"></div><div id="sheetlist"></div></div></div>
+
+<div class="ov" id="mAvatar"><div class="dlg">
+  <h2>Choose avatar</h2><div class="hint">Click one to use it. Hover for the remove button.</div>
+  <div id="avgrid"></div>
+  <label>ADD WITH IMAGE URL</label>
+  <div class="row"><input type="text" id="avurl" placeholder="https://..."><button id="avadd">Add</button></div>
+  <div class="status" id="avstat"></div>
+  <div class="acts"><button class="ghost" data-close>Close</button></div>
+</div></div>
+
+<div class="ov" id="mWebhook"><div class="dlg">
+  <h2>Add webhook</h2>
+  <div class="hint">Paste a Discord webhook URL. The webhook's name, server ID and channel ID are read from it automatically.</div>
+  <label>WEBHOOK URL</label><input type="text" id="whurl" placeholder="https://discord.com/api/webhooks/..." autocomplete="off">
+  <div class="status" id="whstat"></div>
+  <div class="acts"><button class="ghost" data-close>Cancel</button><button id="whgo">Add webhook</button></div>
+</div></div>
+
+<div class="ov" id="mToken"><div class="dlg">
+  <h2>Load server emoji</h2>
+  <div class="hint">Connect once to list your servers, then tick only the ones whose emoji and stickers you want. Only ticked servers are downloaded.</div>
+  <label>TOKEN TYPE</label>
+  <select id="toktype"><option value="auto">Detect automatically</option><option value="bot">Bot token</option><option value="user">User token</option></select>
+  <label>TOKEN</label><input type="password" id="tok" autocomplete="off" placeholder="Paste token">
+  <div class="hint">Tokens are never saved to browser storage or backups. A connected token stays in this tab memory until you press Forget token or close the tab. Bot tokens only see servers the bot has joined. User-token support is retained, but user-account automation is not an officially supported Discord bot integration and may put the account at risk. Use a bot token where possible.</div>
+  <div id="srvbox" hidden>
+    <label>SERVERS TO LOAD <span id="srvcount"></span></label>
+    <div class="row"><input type="text" id="srvsearch" placeholder="Filter servers" autocomplete="off"><button class="ghost" id="srvall">All</button><button class="ghost" id="srvnone">None</button></div>
+    <div id="srvlist"></div>
+  </div>
+  <div class="status" id="tokstat"></div>
+  <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
+</div></div>
+
+<script>
+<!-- INLINE_SCRIPT -->
+</script>
+</body>
+</html>

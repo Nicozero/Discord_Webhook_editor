@@ -1,0 +1,29 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const template = readFileSync('src/template.html', 'utf8');
+const css = readFileSync('src/styles.css', 'utf8');
+const jsFiles = [
+  'src/js/00-bootstrap.js',
+  'src/js/10-state.js',
+  'src/js/20-navigation.js',
+  'src/js/30-modals-auth.js',
+  'src/js/40-rendering.js',
+  'src/js/50-cache-composer.js',
+  'src/js/60-files-emoji.js',
+  'src/js/70-messaging.js'
+];
+const js = jsFiles.map(path => readFileSync(path, 'utf8')).join('');
+if (!template.includes('<!-- INLINE_STYLES -->') || !template.includes('<!-- INLINE_SCRIPT -->')) {
+  throw new Error('Build template placeholders are missing.');
+}
+const output = template
+  .replace('<!-- INLINE_STYLES -->', css)
+  .replace('<!-- INLINE_SCRIPT -->', js);
+if (process.argv.includes('--check')) {
+  const current = readFileSync('index.html', 'utf8');
+  if (current !== output) throw new Error('index.html is out of date. Run npm run build and commit the result.');
+  console.log('Standalone index.html matches the source files.');
+} else {
+  writeFileSync('index.html', output);
+  console.log('Built standalone index.html.');
+}

@@ -472,6 +472,48 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   }
   #picker{bottom:0}
 }
+
+/* Unified Discord-style composer add menu */
+#plus{display:inline-flex;background:transparent;color:var(--icon);width:36px;height:40px;border-radius:50%;transition:background .16s,color .16s,transform .16s}
+#plus:hover{background:#ffffff12;color:var(--head)}
+#plus svg{width:26px;height:26px}
+#plusbackdrop{display:none}
+#plusmenu{left:0;bottom:calc(100% + 10px);width:min(320px,calc(100vw - 24px));padding:8px;border:1px solid #ffffff12;border-radius:14px;background:#232428;box-shadow:0 16px 44px #0008;transform-origin:bottom left}
+#plusmenu.open{display:block;animation:plusIn .16s ease-out}
+@keyframes plusIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.plushead{display:flex;align-items:center;gap:10px;padding:5px 8px 10px;color:var(--head);font-size:14px}
+.plushead strong{font-weight:700;flex:1}
+.plusclose{display:none}
+.plusitem{display:flex!important;align-items:center;gap:12px;width:100%;padding:10px 9px!important;border-radius:9px;text-align:left;background:transparent!important;color:var(--text)!important;white-space:normal;transition:background .12s}
+.plusitem:hover{background:#ffffff0d!important}
+.plusitem>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.plusitem b{font-size:14px;font-weight:600}
+.plusitem small{font-size:12px;color:var(--muted);font-weight:400}
+.plusico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:21px;flex:none;background:#3a3c43;color:#e5e7eb}
+.fileico{background:#315c9c;color:#dceaff}.embedico{background:#3b438d;color:#e2e6ff}.buttonico{background:#326d58;color:#d8ffed}.pollico{background:#72542f;color:#fff0cf}.optsico{background:#51456f;color:#eee4ff}
+#tbar{margin-bottom:6px}
+@media(max-width:700px){
+ #tbar{display:none}
+ #plus{width:40px;height:44px;margin-right:2px}
+ #plusbackdrop{position:fixed;inset:0;z-index:49;background:#0008;opacity:0;pointer-events:none;transition:opacity .2s}
+ #plusbackdrop.open{display:block;opacity:1;pointer-events:auto}
+ #plusmenu{position:fixed;z-index:50;left:0;right:0;bottom:0;width:100%;max-height:min(72vh,560px);overflow:auto;padding:8px 12px calc(14px + env(safe-area-inset-bottom));border:0;border-radius:20px 20px 0 0;background:#232428;box-shadow:0 -12px 40px #0006;transform:translateY(18px)}
+ #plusmenu.open{display:block;animation:plusSheetIn .22s cubic-bezier(.2,.8,.2,1) forwards}
+ @keyframes plusSheetIn{to{opacity:1;transform:translateY(0)}}
+ .plushead{padding:3px 8px 12px;font-size:15px}
+ .plusgrab{display:block;width:34px;height:4px;border-radius:9px;background:#5c5f68;position:absolute;top:7px;left:calc(50% - 17px)}
+ .plushead strong{padding-top:12px}
+ .plusclose{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#383a40;color:var(--icon);font-size:23px;padding:0}
+ .plusitem{min-height:62px;padding:9px 8px!important}
+ .plusico{width:42px;height:42px}
+}
+@media(prefers-reduced-motion:reduce){#plusmenu,#plusbackdrop{animation:none!important;transition:none!important}}
+
+.format-tools{display:flex;gap:8px;padding:8px 8px 10px 58px}
+.format-tools[hidden]{display:none}
+.format-tools .fmt{min-width:42px;height:38px;border-radius:8px;background:#3a3c43;color:var(--text);font-size:14px}
+.format-tools .fmt:hover{background:var(--blurple);color:#fff}
+.formatico{font-weight:800;font-size:17px}
 </style>
 </head>
 <body>
@@ -560,17 +602,21 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
     <div class="chips" id="chips" hidden></div>
 
     <div id="editbar" hidden><span>Editing a sent message. Press Send to save.</span><button class="ghost" id="editcancel">Cancel</button></div>
-    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button data-go="mfile">File</button><button data-go="membed">Embed</button><button data-go="mbtns">Buttons</button><button data-go="mpoll">Poll</button><button data-go="mopts">Options</button><button id="tplbtn">Templates</button></div>
+    <div id="tbar"><button id="tplbtn">Templates</button></div>
     <div class="composer">
       <div class="pop" id="ac"></div>
       <div id="count" role="status" hidden></div>
-      <div class="pop" id="plusmenu">
-      <button id="mfile">Upload a file</button>
-      <button id="membed">Add embed</button>
-      <button id="mbtns">Add buttons</button>
-      <button id="mpoll">Create poll</button>
-      <button id="mopts">Send options</button>
-    </div>
+      <div id="plusbackdrop" aria-hidden="true"></div>
+      <div class="pop" id="plusmenu" role="menu" aria-label="Add to message">
+        <div class="plushead"><span class="plusgrab"></span><strong>Add to message</strong><button type="button" class="plusclose" id="plusclose" aria-label="Close">×</button></div>
+        <button class="plusitem" id="mfile" role="menuitem"><span class="plusico fileico">↥</span><span><b>File</b><small>Upload an image or document</small></span></button>
+        <button class="plusitem" id="membed" role="menuitem"><span class="plusico embedico">▤</span><span><b>Embed</b><small>Build a rich message card</small></span></button>
+        <button class="plusitem" id="mbtns" role="menuitem"><span class="plusico buttonico">▣</span><span><b>Buttons</b><small>Add link buttons to your message</small></span></button>
+        <button class="plusitem" id="mpoll" role="menuitem"><span class="plusico pollico">☷</span><span><b>Poll</b><small>Ask a question with answers</small></span></button>
+        <button class="plusitem" id="mopts" role="menuitem"><span class="plusico optsico">⚙</span><span><b>Options</b><small>Configure delivery and mentions</small></span></button>
+        <button class="plusitem" id="aabtn" role="menuitem" aria-expanded="false"><span class="plusico formatico">Aa</span><span><b>Formatting</b><small>Bold, italic, spoiler and code</small></span></button>
+        <div class="format-tools" id="formattools" hidden><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
+      </div>
 
       <div class="box">
         <div id="files"></div>
@@ -747,7 +793,10 @@ function loadUni(){
   UNI=Object.keys(EMOJI_DATA).map(k=>({name:k,ic:CAT_ICONS[k],list:EMOJI_DATA[k].split('\n').map(l=>{const i=l.indexOf('\t');return{c:l.slice(0,i),n:l.slice(i+1)}})}));
   return UNI;
 }
-let RGI=null;try{RGI=new RegExp('^\\p{RGI_Emoji}$','v')}catch(e){}
+let RGI=null;try{RGI=new RegExp('^\\p{RGI_Emoji}</script>
+</body>
+</html>
+,'v')}catch(e){}
 const baseTone=new Map(),toneCache=new Map();
 function toneBase(ch){let v=baseTone.get(ch);if(v===undefined){v=/^\p{Emoji_Modifier_Base}/u.test(ch);baseTone.set(ch,v)}return v}
 function withTone(ch,tone){
@@ -1653,12 +1702,15 @@ function resetCompose(){
 /* ---------- + menu, files ---------- */
 let kbEl=null;
 function closePops(keep){
-  ['plusmenu','picker'].forEach(i=>$(i).classList.remove('open'));
+  ['plusmenu','picker','plusbackdrop'].forEach(i=>$(i).classList.remove('open'));
+  $('plus').setAttribute('aria-expanded','false');
   $('emojibtn').innerHTML=SV.mood;$('picker').classList.remove('full');$('picker').style.height='';$('picker').style.transition='';pkExpanded=false;
   document.querySelectorAll('.etarget').forEach(x=>x.classList.remove('etarget'));
   if(!keep&&kbEl){kbEl.setAttribute('inputmode','text');kbEl=null}
 }
-$('plus').onclick=e=>{e.stopPropagation();const o=$('plusmenu').classList.contains('open');closePops();if(!o)$('plusmenu').classList.add('open')};
+$('plus').onclick=e=>{e.stopPropagation();const o=$('plusmenu').classList.contains('open');closePops();if(!o){$('plusmenu').classList.add('open');$('plusbackdrop').classList.add('open');$('plus').setAttribute('aria-expanded','true')}};
+$('plusclose').onclick=closePops;
+$('plusbackdrop').onclick=closePops;
 $('mfile').onclick=()=>{closePops();$('filein').click()};
 document.addEventListener('click',e=>{
   if(e.target.closest('.pop'))return;
@@ -2269,7 +2321,7 @@ function openTpl(){
 }
 $('tplbtn').onclick=e=>{e.stopPropagation();openTpl()};
 $('editcancel').onclick=stopEdit;
-$('aabtn').onclick=e=>{e.stopPropagation();$('tbar').classList.toggle('fm');$('tbar').style.flexWrap=$('tbar').classList.contains('fm')?'wrap':''};
+$('aabtn').onclick=e=>{e.stopPropagation();const open=$('formattools').hidden;$('formattools').hidden=!open;$('aabtn').setAttribute('aria-expanded',String(open))};
 const purge=()=>{msgDB=msgDB.filter(r=>store.webhooks.some(w=>w.url===r.url));saveMsgs()};
 document.querySelectorAll('#tbar [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();$(b.dataset.go).click()});
 $('expbtn').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,webhooks:store.webhooks,avatars:store.avatars,templates:store.templates||[]})],{type:'application/json'})),download:'webhook-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};

@@ -1,3 +1,4 @@
+// Scheduled sender. Chunked app publishing enabled.
 // Scheduled sender. Needs: D1 binding DB, secret KEY, cron trigger "* * * * *"
 const HOOK=/^https:\/\/(\w+\.)?discord(app)?\.com\/api(\/v\d+)?\/webhooks\/\d+\/[\w-]+(\?[\w=&]*)?$/;
 const cors={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,POST,DELETE,OPTIONS'};

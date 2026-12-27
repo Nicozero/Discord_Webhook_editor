@@ -180,7 +180,7 @@ function openTpl(){
 }
 $('tplbtn').onclick=e=>{e.stopPropagation();openTpl()};
 $('editcancel').onclick=stopEdit;
-$('aabtn').onclick=e=>{e.stopPropagation();$('tbar').classList.toggle('fm');$('tbar').style.flexWrap=$('tbar').classList.contains('fm')?'wrap':''};
+$('aabtn').onclick=e=>{e.stopPropagation();const open=$('formattools').hidden;$('formattools').hidden=!open;$('aabtn').setAttribute('aria-expanded',String(open))};
 const purge=()=>{msgDB=msgDB.filter(r=>store.webhooks.some(w=>w.url===r.url));saveMsgs()};
 document.querySelectorAll('#tbar [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();$(b.dataset.go).click()});
 $('expbtn').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,webhooks:store.webhooks,avatars:store.avatars,templates:store.templates||[]})],{type:'application/json'})),download:'webhook-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};

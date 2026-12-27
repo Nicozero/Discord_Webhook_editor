@@ -17,8 +17,8 @@ if (!template.includes('<!-- INLINE_STYLES -->') || !template.includes('<!-- INL
   throw new Error('Build template placeholders are missing.');
 }
 const output = template
-  .replace('\\n<!-- INLINE_STYLES -->\\n', () => css)
-  .replace('\\n<!-- INLINE_SCRIPT -->\\n', () => js);
+  .replace('\n<!-- INLINE_STYLES -->\n', () => css)
+  .replace('\n<!-- INLINE_SCRIPT -->\n', () => js);
 if (process.argv.includes('--check')) {
   const current = readFileSync('index.html', 'utf8');
   if (current !== output) throw new Error('index.html is out of date. Run npm run build and commit the result.');

@@ -9,7 +9,7 @@ A browser-only Discord webhook editor. The complete app is a static HTML page; t
 
 - Send Discord webhook messages directly from the browser.
 - Rich message composition, embeds, components, polls and file attachments.
-- Manage multiple webhooks, names and avatars.
+- Manage multiple webhooks, names and avatars, with search by channel, server, name or URL.
 - Edit or delete messages sent during previous sessions when Discord still permits it.
 - Templates, drafts, webhook backups, and recent-message history.
 - Emoji and sticker tools.

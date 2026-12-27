@@ -15,6 +15,8 @@ assert.match(html, /async function fetchDiscord/);
 assert.match(html, /fetchDiscord\(w\.url\+query/);
 assert.match(html, /Request timed out/);
 assert.match(html, /Forget token/);
+assert.ok(html.includes('id="whsearch"'));
+assert.ok(html.includes('No webhooks match this search'));
 assert.match(html, /schemaVersion:1/);
 assert.match(html, /function validWebhookUrl/);
 assert.match(html, /store\.webhooks\.some\(x=>x\.url===w\.url\)/);

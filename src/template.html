@@ -94,7 +94,7 @@
     <div class="chips" id="chips" hidden></div>
 
     <div id="editbar" hidden><span>Editing a sent message. Press Send to save.</span><button class="ghost" id="editcancel">Cancel</button></div>
-    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button id="tplbtn">Templates</button></div>
+    <div id="tbar"><button id="tplbtn">Templates</button></div>
     <div class="composer">
       <div class="pop" id="ac"></div>
       <div id="count" role="status" hidden></div>
@@ -106,6 +106,8 @@
         <button class="plusitem" id="mbtns" role="menuitem"><span class="plusico buttonico">▣</span><span><b>Buttons</b><small>Add link buttons to your message</small></span></button>
         <button class="plusitem" id="mpoll" role="menuitem"><span class="plusico pollico">☷</span><span><b>Poll</b><small>Ask a question with answers</small></span></button>
         <button class="plusitem" id="mopts" role="menuitem"><span class="plusico optsico">⚙</span><span><b>Options</b><small>Configure delivery and mentions</small></span></button>
+        <button class="plusitem" id="aabtn" role="menuitem" aria-expanded="false"><span class="plusico formatico">Aa</span><span><b>Formatting</b><small>Bold, italic, spoiler and code</small></span></button>
+        <div class="format-tools" id="formattools" hidden><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
       </div>
 
       <div class="box">

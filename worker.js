@@ -35,13 +35,16 @@ async function site(req,env,path){
   const put=(k,v,val)=>env.DB.prepare('INSERT OR REPLACE INTO kv VALUES(?,?,?)').bind(k,v,val).run();
   if(path==='/login'){
     if(req.method!=='POST')return form('');
-    const f=await get('fails'),recent=f&&Date.now()-+f.val<9e5,n=recent?f.v:0;
-    if(n>=10)return page('Too many tries. Wait 15 minutes.',429);
-    if((await req.formData()).get('p')!==env.PASS){await put('fails',n+1,String(Date.now()));return form('Wrong password.')}
+    // count the attempt atomically, per IP, before checking the password
+    const key='fails:'+(req.headers.get('cf-connecting-ip')||'unknown'),now=Date.now();
+    const f=await env.DB.prepare('INSERT INTO kv VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET v=CASE WHEN ?2-val<900000 THEN v+1 ELSE 1 END,val=CASE WHEN ?2-val<900000 AND v>=10 THEN val ELSE ?2 END RETURNING v').bind(key,now).first();
+    if(f.v>10)return page('Too many tries. Wait 15 minutes.',429);
+    if((await req.formData()).get('p')!==env.PASS)return form('Wrong password.');
+    await env.DB.prepare('DELETE FROM kv WHERE k=?').bind(key).run();
     const exp=String(Date.now()+30*864e5);
     return go('/','s='+exp+'.'+await sign(env,exp)+'; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000');
   }
-  if(!await authed(req,env))return go('/login');
+  if(!await authed(req,env))return path==='/sync'?json({error:'Session expired'},401):go('/login');
   if(path==='/logout')return go('/login','s=; Max-Age=0; Path=/');
   if(path==='/sync'){
     const cur=await get('data'),v=cur?cur.v:0;

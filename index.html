@@ -633,7 +633,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <label>TOKEN TYPE</label>
   <select id="toktype"><option value="auto">Detect automatically</option><option value="bot">Bot token</option><option value="user">User token</option></select>
   <label>TOKEN</label><input type="password" id="tok" autocomplete="off" placeholder="Paste token">
-  <div class="hint">The token is never saved. It stays in memory until you press Forget token or close this tab. Bot tokens only see servers the bot has joined.</div>
+  <div class="hint">Tokens are never saved to browser storage or backups. A connected token stays in this tab memory until you press Forget token or close the tab. Bot tokens only see servers the bot has joined. User-token support is retained, but user-account automation is not an officially supported Discord bot integration and may put the account at risk. Use a bot token where possible.</div>
   <div id="srvbox" hidden>
     <label>SERVERS TO LOAD <span id="srvcount"></span></label>
     <div class="row"><input type="text" id="srvsearch" placeholder="Filter servers" autocomplete="off"><button class="ghost" id="srvall">All</button><button class="ghost" id="srvnone">None</button></div>
@@ -717,14 +717,30 @@ const curAv=()=>store.avatars[store.av]||(curWh()&&curWh().whAvatar)||DEFAULT_AV
 const WH_RE=/^https:\/\/(\w+\.)?discord(app)?\.com\/api(\/v\d+)?\/webhooks\/\d+\/[\w-]+/;
 
 async function api(path,a){
-  let r;
-  try{r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:a}})}
-  catch(e){throw Object.assign(new Error('network'),{net:true})}
-  if(r.status===429){const j=await r.json().catch(()=>({}));await new Promise(s=>setTimeout(s,(j.retry_after||1)*1000+100));return api(path,a)}
-  if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
-  return r.json();
+  const maxRateLimitRetries=3;
+  for(let attempt=0;attempt<=maxRateLimitRetries;attempt++){
+    let r;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+    try{
+      r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:a},signal:controller.signal});
+    }catch(e){
+      if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
+      throw Object.assign(new Error('network'),{net:true});
+    }finally{clearTimeout(timer)}
+    if(r.status===429){
+      const j=await r.json().catch(()=>({}));
+      const retry=Number(j.retry_after);
+      if(attempt===maxRateLimitRetries)throw Object.assign(new Error('Discord rate limit persisted after 3 retries. Try again shortly.'),{status:429});
+      const delay=Number.isFinite(retry)&&retry>0?Math.min(retry*1000,30000):1000;
+      await new Promise(resolve=>setTimeout(resolve,delay+100));
+      continue;
+    }
+    if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
+    return r.json();
+  }
+  throw Object.assign(new Error('Discord rate limit persisted. Try again shortly.'),{status:429});
 }
-const errMsg=e=>e.net?'Could not reach discord.com. Open this file directly in Chrome, Firefox or Edge (not inside a preview pane) and pause any ad blocker for it.':e.status===401?'Discord rejected the token (401). Copy the whole token again.':e.status===403?'The token has no access to that (403).':e.message;
+const errMsg=e=>e.net?'Could not reach discord.com. Open this file directly in Chrome, Firefox or Edge (not inside a preview pane) and pause any ad blocker for it.':e.timeout?'The Discord request timed out. Check your connection and try again.':e.status===401?'Discord rejected the token (401). Copy the whole token again.':e.status===403?'The token has no access to that (403).':e.message;
 function applyCache(w){
   const g=guildCache[w.guildId];if(g){w.guildName=g.name;w.guildIcon=g.icon}
   const c=store.ccache[w.channelId];if(c)w.channelName=c;
@@ -962,8 +978,9 @@ $('tokgo').onclick=async()=>{
     let a=null,me=null,lastErr=null;
     for(const p of cands){try{me=await api('/users/@me',p+token);a=p+token;break}catch(e){lastErr=e;if(e.net)break}}
     if(!a)throw lastErr;
-    auth=a;rawTok=token;
+    // Keep an existing session intact unless identity and server-list checks both succeed.
     const guilds=await api('/users/@me/guilds',a);
+    auth=a;rawTok=token;
     serverList=guilds.map(g=>({id:g.id,name:g.name,icon:g.icon?`https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=32`:null}));
     serverList.forEach(g=>{guildCache[g.id]={name:g.name,icon:g.icon}});
     store.gcache=guildCache;save();

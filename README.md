@@ -28,7 +28,9 @@ There is no Cloudflare Worker, D1 database, login service, shared synchronizatio
 - Browser data is local to the browser profile and device; it does not sync between devices.
 - Export a backup before clearing browser data or changing browsers.
 - Discord webhook URLs contain credentials. Anyone with a webhook URL can post to that webhook. Keep backups private and avoid using shared or untrusted devices.
-- Discord tokens entered for optional server emoji/sticker loading are kept in memory by the page and are not part of the saved settings.
+- Discord tokens entered for optional server emoji/sticker loading are kept in memory by the page only. They are not written to localStorage, drafts, or exported backups; use **Forget token** to clear the active in-memory credentials.
+- Both bot-token and user-token connection modes are retained. Bot tokens are the supported integration model and can access only servers the bot has joined. User-token mode is a compatibility feature for loading account-visible server metadata; Discord does not support automating normal user accounts as bots, so using a user token may risk the account. Never share a token or paste it into an untrusted page.
+- API requests have a 20-second timeout and bounded rate-limit retries so a persistent 429 response cannot cause an endless retry loop.
 - Static hosting does not provide a secure server-side secret store.
 
 ## Scheduling

@@ -1,0 +1,11 @@
+name = "discord_webhook"
+main = "worker.js"
+compatibility_date = "2026-12-27"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "discord-scheduler"
+database_id = "de5b8c24-8eb0-4ff0-be0a-edbbdccd8172"
+
+[triggers]
+crons = ["* * * * *"]

@@ -504,7 +504,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
     <div class="chips" id="chips" hidden></div>
 
     <div id="editbar" hidden><span>Editing a sent message. Press Send to save.</span><button class="ghost" id="editcancel">Cancel</button></div>
-    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button data-go="mfile">File</button><button data-go="membed">Embed</button><button data-go="mbtns">Buttons</button><button data-go="mpoll">Poll</button><button data-go="mopts">Options</button><button id="tplbtn">Templates</button><button id="latbtn">Later</button></div>
+    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button data-go="mfile">File</button><button data-go="membed">Embed</button><button data-go="mbtns">Buttons</button><button data-go="mpoll">Poll</button><button data-go="mopts">Options</button><button id="tplbtn">Templates</button></div>
     <div class="composer">
       <div class="pop" id="ac"></div>
       <div id="count" role="status" hidden></div>
@@ -563,8 +563,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <label>BACKUP (CONTAINS YOUR WEBHOOK URLS, KEEP IT PRIVATE)</label>
   <div class="row"><button class="ghost" id="expbtn">Export</button><button class="ghost" id="impbtn">Import</button><input type="file" id="impfile" accept=".json" hidden></div>
   <div class="status" id="impstat"></div>
-  <label>CLOUDFLARE WORKER (FOR SCHEDULED MESSAGES)</label>
-  <input type="url" id="wk_url" placeholder="https://name.account.workers.dev"><input type="password" id="wk_key" placeholder="Worker key" style="width:100%;margin-top:6px">
   <label>WEBHOOKS</label>
   <div class="hint">Tick webhooks to remove them, use the arrows to reorder, or press the pencil to rename.</div>
   <div id="whlist"></div>
@@ -707,6 +705,7 @@ function withTone(ch,tone){
 /* ---------- state ---------- */
 let store={webhooks:[],avatars:['https://cdn.discordapp.com/attachments/641521299805437972/696635031250010153/avatar_Yoshino_Koharu_mk2.png'],wh:0,av:0,name:'Yoshino_Koharu',recent:[],tone:0};
 try{const s=JSON.parse(localStorage.getItem('whsender2')||'null');if(s)store=Object.assign(store,s)}catch(e){}
+delete store.wk_url; delete store.wk_key;
 const save=()=>{try{localStorage.setItem('whsender2',JSON.stringify(store))}catch(e){warnSave()}};
 let auth=null;const guildCache={};
 store.ccache=store.ccache||{};Object.assign(guildCache,store.gcache||{});
@@ -2152,27 +2151,6 @@ function openTpl(){
 $('tplbtn').onclick=e=>{e.stopPropagation();openTpl()};
 $('editcancel').onclick=stopEdit;
 $('aabtn').onclick=e=>{e.stopPropagation();$('tbar').classList.toggle('fm');$('tbar').style.flexWrap=$('tbar').classList.contains('fm')?'wrap':''};
-['url','key'].forEach(k=>{const i=$('wk_'+k);i.value=store['wk_'+k]||'';i.onchange=()=>{store['wk_'+k]=i.value.trim();save()}});
-async function worker(method,query='',body){
-  const r=await fetch(store.wk_url.replace(/\/$/,'')+'/'+query,{method,headers:{authorization:'Bearer '+store.wk_key,'content-type':'application/json'},body:body&&JSON.stringify(body)});
-  const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j;
-}
-async function openLater(note=''){
-  const l=$('sheetlist');l.innerHTML='';const add=(...n)=>l.append(...n);
-  const st=el('div',{class:'status',text:note});
-  if(!store.wk_url||!store.wk_key){st.textContent='Add your Worker address and key in Settings first.';add(st);openM('mSheet');return}
-  const when=el('input',{type:'datetime-local',class:'sitem'});
-  add(when,el('button',{class:'sitem',text:'Schedule this message',onclick:async()=>{
-    const m=currentMsg(),at=new Date(when.value).getTime(),w=curWh();
-    const bad=!w?'Add a webhook first.':editing?'Finish editing first.':m.files.length?'Scheduled messages cannot include files.':!(at>Date.now())?'Pick a time in the future.':!(m.content||m.embeds.length||m.poll||m.components.length)?'Write a message first.':[...m.content].length>2000?'The text is over 2000 characters.':problem();
-    if(bad){st.textContent=bad;return}
-    try{await worker('POST','',{at,url:w.url+buildQuery(m),payload:buildPayload(m)});msg.innerHTML='';resetCompose();openLater('Scheduled.')}
-    catch(e){st.textContent='Could not schedule: '+e.message}}}),st);
-  openM('mSheet');
-  try{(await worker('GET')).forEach(j=>add(el('button',{class:'sitem',text:new Date(j.at).toLocaleString()+' \u2022 '+(j.text||'(embed or poll)')+'  \u00d7 cancel',onclick:async()=>{try{await worker('DELETE','?id='+j.id);openLater('Cancelled.')}catch(e){st.textContent=e.message}}})))}
-  catch(e){st.textContent='Could not reach the Worker: '+e.message}
-}
-$('latbtn').onclick=e=>{e.stopPropagation();openLater()};
 const purge=()=>{msgDB=msgDB.filter(r=>store.webhooks.some(w=>w.url===r.url));saveMsgs()};
 document.querySelectorAll('#tbar [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();$(b.dataset.go).click()});
 $('expbtn').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({webhooks:store.webhooks,avatars:store.avatars,templates:store.templates||[]})],{type:'application/json'})),download:'webhook-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};

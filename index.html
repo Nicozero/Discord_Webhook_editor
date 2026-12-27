@@ -2176,7 +2176,7 @@ function validWebhookUrl(value){
   if(typeof value!=='string'||value.length>300)return false;
   try{
     const u=new URL(value);
-    return u.protocol==='https:'&&/^(?:[a-z0-9-]+\\.)?discord(?:app)?\\.com$/i.test(u.hostname)&&/^\\/api(?:\\/v\\d+)?\\/webhooks\\/\\d+\\/[\\w-]+\\/?$/.test(u.pathname)&&!u.search&&!u.hash;
+    return u.protocol==='https:'&&/^(?:[a-z0-9-]+\.)?discord(?:app)?\.com$/i.test(u.hostname)&&/^\/api(?:\/v\d+)?\/webhooks\/\d+\/[\w-]+\/?$/.test(u.pathname)&&!u.search&&!u.hash;
   }catch(e){return false}
 }
 function safeBackupTemplate(t){

@@ -1477,6 +1477,11 @@ function askDelete(row,go){
   openM('mDelete');
 }
 function openSheet(row){
+  // A long-press action menu should take over the screen without leaving
+  // the composer or another editable field's mobile keyboard visible.
+  const focused=document.activeElement;
+  if(focused&&focused!==document.body&&typeof focused.blur==='function')focused.blur();
+  if(msg&&document.activeElement===msg)msg.blur();
   const a=row._act,l=$('sheetlist');l.innerHTML='';
   l.append(el('button',{class:'sitem',text:'\u270E  Edit Message',onclick:()=>{closeM('mSheet');a.edit()}}));
   l.append(el('button',{class:'sitem',text:'\u{1F4CB}  Copy Text',onclick:()=>{closeM('mSheet');try{navigator.clipboard.writeText(a.copy())}catch(e){}}}));

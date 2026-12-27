@@ -201,15 +201,27 @@ const markBar=()=>Object.keys(PANELS).forEach(k=>document.querySelector(`#tbar [
 let openPanelKey=null;
 const featOn=k=>k==='emb'?embedOn:k==='btn'?btnOn:k==='poll'?pollOn:false;
 function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k];$(P.btn).textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
+const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
+function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
+function restoreEditorPanels(){
+  Object.keys(PANELS).forEach(k=>{const panel=$(PANELS[k].el);if(panel.parentElement===$('mobileEditorContent'))document.querySelector('footer').insertBefore(panel,$('chips'));});
+  $('mobileEditor').classList.remove('open');$('mobileEditor').setAttribute('aria-hidden','true');
+}
 function showPanel(k){
+  if(isMobileEditor()){
+    Object.keys(PANELS).forEach(j=>{const panel=$(PANELS[j].el);panel.classList.remove('open');$('mobileEditorContent').append(panel)});
+    $('mobileEditorTitle').textContent=MOBILE_EDITOR_TITLES[k];$('mobileEditor').classList.add('open');$('mobileEditor').setAttribute('aria-hidden','false');
+  } else restoreEditorPanels();
   Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.toggle('open',j===k));
   if(k==='emb'){embedOn=true;renderEmbTabs();if(!$('fields').children.length)addField()}
   if(k==='btn'){btnOn=true;renderBtnRows()}
   if(k==='poll'){pollOn=true;renderPollForm()}
   if(k==='opt')optsToForm();
   openPanelKey=k;labelPanels();renderChips();updatePreview();
+  if(isMobileEditor())$('mobileEditorContent').scrollTop=0;
 }
-function hidePanels(){Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.remove('open'));openPanelKey=null;labelPanels();renderChips();updatePreview()}
+function hidePanels(){Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.remove('open'));restoreEditorPanels();openPanelKey=null;labelPanels();renderChips();updatePreview()}
+$('mobileEditorBack').onclick=hidePanels;$('mobileEditorDone').onclick=hidePanels;
 function disableFeature(k){
   if(k==='emb'){embedsState=[newEmbed()];embIdx=0;stateToForm();embedOn=false}
   if(k==='btn'){btnState=[newBtn()];renderBtnRows();btnOn=false}

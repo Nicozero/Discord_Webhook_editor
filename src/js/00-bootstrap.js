@@ -28,7 +28,7 @@ const SV={
 };
 document.querySelectorAll('[data-ic]').forEach(n=>{n.innerHTML=SV[n.dataset.ic]});
 const icon=(k,cls='ic')=>{const n=el('span',{class:cls});n.innerHTML=SV[k];return n};
-const DEFAULT_AV='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#5865f2"/><circle cx="40" cy="32" r="14" fill="#fff"/><rect x="16" y="50" width="48" height="30" rx="16" fill="#fff"/></svg>');
+const DEFAULT_AV='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#5865f2"/><path fill="#fff" d="M59 22a49 49 0 0 0-12-4l-1.5 3a45 45 0 0 0-11 0L33 18a49 49 0 0 0-12 4C13 33 11 44 12 55a49 49 0 0 0 15 8l3-5-5-2 1-1a35 35 0 0 0 28 0l1 1-5 2 3 5a49 49 0 0 0 15-8c1-13-2-24-9-33ZM29 46c-3 0-5-3-5-6s2-6 5-6 5 3 5 6-2 6-5 6Zm22 0c-3 0-5-3-5-6s2-6 5-6 5 3 5 6-2 6-5 6Z"/></svg>');
 const groups=[];
 const emojiSrc=(id,animated,size)=>animated?`https://cdn.discordapp.com/emojis/${id}.gif?size=${size}`:`https://cdn.discordapp.com/emojis/${id}.webp?size=${size}&animated=false`;
 const thumbUrl=e=>`https://cdn.discordapp.com/emojis/${e.id}.webp?size=32&animated=false`;

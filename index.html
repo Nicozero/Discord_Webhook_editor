@@ -75,7 +75,7 @@ header b{color:var(--head);font-size:16px;font-weight:600;white-space:nowrap;ove
 .msg{position:relative;display:flex;gap:16px;padding:2px 48px 2px 16px}
 .msg:hover{background:rgba(2,2,2,.06)}
 .msg:not(.cont){margin-top:17px}
-.msg.sending{opacity:1}
+.msg.sending{opacity:.5}
 .msg>img.av{width:40px;height:40px;border-radius:50%;margin-top:2px;object-fit:cover;background:var(--input);flex:none}
 .msg .col{min-width:0;flex:1}
 .msg.cont .gut{width:40px;flex:none;text-align:right;font-size:11px;line-height:22px;color:var(--muted);white-space:nowrap;visibility:hidden}
@@ -2240,7 +2240,7 @@ async function send(){
   lastMeta={key:keyOfMsg(m),ts};
   const {row,col,body}=buildMsg(m,{ts,cont:g.cont});
   if(!w){col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
-  const st=el('div',{class:'st',text:'Connecting to Discord…'});row.classList.add('sending');$('log').append(row);col.append(st);unsent.set(row,w.url);
+  const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
   const fail=text=>{
     st.className='st err';st.textContent=text;
@@ -2255,13 +2255,10 @@ async function send(){
     col.append(st,acts);
   };
   async function post(){
-  let waiting=setTimeout(()=>{if(row.classList.contains('sending'))st.textContent='Still waiting for Discord… the request has not returned yet.'},8000);
   try{
-    st.textContent='Sending request to Discord…';
     const res=await fetchDiscord(w.url+query,{method:'POST',body:fd});
-    clearTimeout(waiting);
     row.classList.remove('sending');
-    if(res.ok){unsent.delete(row);st.className='st';st.textContent='Sent';let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
+    if(res.ok){unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
       const thread=(j.channel_id&&w.channelId&&j.channel_id!==w.channelId)?j.channel_id:tid;
       const keep=ttlMs()>0,rec={id:j.id,url:w.url,name:m.name,avatar:m.avatar,content:m.content,ts,embeds:m.embeds,components:m.components,poll:m.poll,thread,atts:(j.attachments||[]).map(a=>({url:a.url,name:a.filename,type:a.content_type||'',size:a.size})),exp:Date.now()+ttlMs()};
       if(keep){msgDB.push(rec);if(msgDB.length>300)msgDB.splice(0,msgDB.length-300);saveMsgs();row.dataset.exp=rec.exp}
@@ -2269,7 +2266,7 @@ async function send(){
       if(usedName&&thread){opts.tid=thread;opts.tname='';opts.tags='';optsToForm();formToOpts()}
     }}
     else{let t='';try{t=(await res.json()).message}catch(e){}fail('Failed ('+res.status+') '+(t||''))}
-  }catch(e){clearTimeout(waiting);row.classList.remove('sending');fail(e.timeout?'Discord did not respond within 30 seconds. Check the channel before retrying in case the message arrived.':(e.message==='network'?'The browser could not connect to Discord. Check your connection, browser privacy extensions, or site permissions.':'Request failed: '+(e.message||'unknown network error')+'. Check the channel before retrying in case the message arrived.'))}
+  }catch(e){row.classList.remove('sending');fail(e.timeout?'Discord did not respond within 30 seconds. Check the channel before retrying in case the message arrived.':(e.message==='network'?'The browser could not connect to Discord. Check your connection, browser privacy extensions, or site permissions.':'Request failed: '+(e.message||'unknown network error')+'. Check the channel before retrying in case the message arrived.'))}
   }
   // Start the network request before resetting the composer. UI cleanup must not
   // prevent a valid webhook send from being dispatched.

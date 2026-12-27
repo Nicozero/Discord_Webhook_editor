@@ -2168,7 +2168,7 @@ document.addEventListener('touchend',e=>{
 optsToForm();renderChips();renderBtnRows();renderPollForm();renderEmbTabs();
 applyUi();
 const setVh=()=>document.documentElement.style.setProperty('--vh',(window.visualViewport?visualViewport.height:innerHeight)+'px');
-setVh();window.addEventListener('resize',setVh);if(window.visualViewport)visualViewport.addEventListener('resize',()=>{setVh();window.scrollTo(0,0)});
+setVh();window.addEventListener('resize',setVh);if(window.visualViewport)visualViewport.addEventListener('resize',setVh);
 renderAll();renderPicker();grow();updatePreview();
 const wide=matchMedia('(min-width:1100px)');
 const dock=()=>['embpanel','btnpanel','pollpanel','optpanel'].forEach(id=>wide.matches?$('side').append($(id)):document.querySelector('footer').insertBefore($(id),$('chips')));

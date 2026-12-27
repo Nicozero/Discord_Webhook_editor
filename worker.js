@@ -51,11 +51,11 @@ async function site(req,env,path){
   if(path==='/upload'&&req.method==='POST'){
     const file=(await req.formData()).get('f'),html=file&&await file.text();
     if(!html||!html.includes('<head>'))return page('That is not the app file.',400);
-    await put('app',1,html);return go('/');
+    await env.DB.prepare("DELETE FROM kv WHERE k LIKE 'app:%'").run();await put('app',1,html);return go('/');
   }
   const app=path!=='/upload'&&await get('app');
   if(!app)return page('<h2>Upload Webhook.html</h2><form method=post action=/upload enctype=multipart/form-data><input type=file name=f accept=.html required> <button>Upload</button></form>');
-  return new Response(app.val.replace('<head>',()=>'<head><script>('+client+')()</'+'script>'),{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}});
+  let html=app.val;if(html.startsWith('__CHUNKED_APP__:')){const rows=await env.DB.prepare("SELECT val FROM kv WHERE k LIKE 'app:%' ORDER BY k").all();html=(rows.results||[]).map(r=>r.val).join('')}\n  return new Response(html.replace('<head>',()=>'<head><script>('+client+')()</'+'script>'),{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store'}});
 }
 export default{
   async fetch(req,env){

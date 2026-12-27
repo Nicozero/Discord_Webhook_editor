@@ -2240,7 +2240,7 @@ async function send(){
   lastMeta={key:keyOfMsg(m),ts};
   const {row,col,body}=buildMsg(m,{ts,cont:g.cont});
   if(!w){col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
-  const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
+  const st=el('div',{class:'st',text:'Sending to Discord…'});row.classList.add('sending');$('log').append(row);col.append(st);unsent.set(row,w.url);
   msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
   const fail=text=>{
@@ -2259,7 +2259,7 @@ async function send(){
   try{
     const res=await fetchDiscord(w.url+query,{method:'POST',body:fd});
     row.classList.remove('sending');
-    if(res.ok){unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
+    if(res.ok){unsent.delete(row);st.className='st';st.textContent='Sent';let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
       const thread=(j.channel_id&&w.channelId&&j.channel_id!==w.channelId)?j.channel_id:tid;
       const keep=ttlMs()>0,rec={id:j.id,url:w.url,name:m.name,avatar:m.avatar,content:m.content,ts,embeds:m.embeds,components:m.components,poll:m.poll,thread,atts:(j.attachments||[]).map(a=>({url:a.url,name:a.filename,type:a.content_type||'',size:a.size})),exp:Date.now()+ttlMs()};
       if(keep){msgDB.push(rec);if(msgDB.length>300)msgDB.splice(0,msgDB.length-300);saveMsgs();row.dataset.exp=rec.exp}

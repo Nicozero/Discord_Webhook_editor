@@ -2,7 +2,13 @@
 let store={webhooks:[],avatars:['https://cdn.discordapp.com/attachments/641521299805437972/696635031250010153/avatar_Yoshino_Koharu_mk2.png'],wh:0,av:0,name:'Yoshino_Koharu',recent:[],tone:0};
 try{const s=JSON.parse(localStorage.getItem('whsender2')||'null');if(s)store=Object.assign(store,s)}catch(e){}
 delete store.wk_url; delete store.wk_key;
-const save=()=>{try{localStorage.setItem('whsender2',JSON.stringify(store))}catch(e){warnSave()}};
+const profileFields=['webhooks','avatars','wh','av','name'];
+const profileId=()=>('profile-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8));
+const profileSnapshot=()=>Object.fromEntries(profileFields.map(k=>[k,structuredClone(store[k])]));
+const activeProfile=()=>store.profiles?.find(p=>p.id===store.activeProfileId);
+function applyProfile(p){profileFields.forEach(k=>{if(p[k]!==undefined)store[k]=structuredClone(p[k])});store.webhooks=Array.isArray(store.webhooks)?store.webhooks:[];store.avatars=Array.isArray(store.avatars)?store.avatars:[];store.wh=Math.max(0,Math.min(Number(store.wh)||0,Math.max(0,store.webhooks.length-1)));store.av=Math.max(0,Number(store.av)||0)}
+if(!Array.isArray(store.profiles)||!store.profiles.length){const first={id:profileId(),name:'Default',...profileSnapshot()};store.profiles=[first];store.activeProfileId=first.id}else{store.profiles=store.profiles.filter(p=>p&&typeof p.id==='string');if(!store.profiles.length){const first={id:profileId(),name:'Default',...profileSnapshot()};store.profiles=[first];store.activeProfileId=first.id}if(!store.profiles.some(p=>p.id===store.activeProfileId))store.activeProfileId=store.profiles[0].id;applyProfile(activeProfile())}
+const save=()=>{try{const p=activeProfile();if(p)Object.assign(p,profileSnapshot());localStorage.setItem('whsender2',JSON.stringify(store))}catch(e){warnSave()}};
 let auth=null;const guildCache={};
 store.ccache=store.ccache||{};Object.assign(guildCache,store.gcache||{});
 let restBlocked=false;

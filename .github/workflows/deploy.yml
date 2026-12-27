@@ -7,6 +7,7 @@ on:
     paths:
       - "worker.js"
       - "wrangler.toml"
+      - "Webhook.html"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
@@ -18,9 +19,21 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: "93ed65517ca24e15d3538b1178597475"
           command: deploy
+
+      - name: Prepare app HTML for D1
+        run: |
+          node -e "const fs=require('fs'); const hex=fs.readFileSync('Webhook.html').toString('hex'); fs.writeFileSync('.github/app-publish.sql', \"CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY,v INTEGER,val TEXT); INSERT OR REPLACE INTO kv(k,v,val) VALUES('app',1,CAST(X'\\"+hex+\\"' AS TEXT));\");"
+
+      - name: Publish app HTML to D1
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: "93ed65517ca24e15d3538b1178597475"
+          command: d1 execute discord-scheduler --remote --file=.github/app-publish.sql --yes

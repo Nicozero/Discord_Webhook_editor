@@ -359,7 +359,7 @@ const pkPanelOpen=()=>!!document.querySelector('.xpanel.open,#embpanel.open');
 const pkVh=()=>document.documentElement.clientHeight||window.innerHeight;
 const pkMin=()=>Math.round(pkVh()*(pkPanelOpen()?.38:.52)),pkMax=()=>Math.round(pkVh()*.86);
 function pkApply(h,smooth){
-  const pk=$('picker');pk.style.transition=smooth?'height .26s cubic-bezier(.2,.8,.2,1)':'none';pk.style.height=h+'px';
+  const pk=$('picker');document.documentElement.style.setProperty('--picker-height',h+'px');pk.style.transition=smooth?'height .26s cubic-bezier(.2,.8,.2,1)':'none';pk.style.height=h+'px';
   if(smooth)setTimeout(()=>{pk.style.transition=''},300);
 }
 (function(){

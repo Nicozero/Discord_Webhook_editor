@@ -94,17 +94,19 @@
     <div class="chips" id="chips" hidden></div>
 
     <div id="editbar" hidden><span>Editing a sent message. Press Send to save.</span><button class="ghost" id="editcancel">Cancel</button></div>
-    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button data-go="mfile">File</button><button data-go="membed">Embed</button><button data-go="mbtns">Buttons</button><button data-go="mpoll">Poll</button><button data-go="mopts">Options</button><button id="tplbtn">Templates</button></div>
+    <div id="tbar"><button id="aabtn" title="Formatting">Aa</button><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button><button id="tplbtn">Templates</button></div>
     <div class="composer">
       <div class="pop" id="ac"></div>
       <div id="count" role="status" hidden></div>
-      <div class="pop" id="plusmenu">
-      <button id="mfile">Upload a file</button>
-      <button id="membed">Add embed</button>
-      <button id="mbtns">Add buttons</button>
-      <button id="mpoll">Create poll</button>
-      <button id="mopts">Send options</button>
-    </div>
+      <div id="plusbackdrop" aria-hidden="true"></div>
+      <div class="pop" id="plusmenu" role="menu" aria-label="Add to message">
+        <div class="plushead"><span class="plusgrab"></span><strong>Add to message</strong><button type="button" class="plusclose" id="plusclose" aria-label="Close">×</button></div>
+        <button class="plusitem" id="mfile" role="menuitem"><span class="plusico fileico">↥</span><span><b>File</b><small>Upload an image or document</small></span></button>
+        <button class="plusitem" id="membed" role="menuitem"><span class="plusico embedico">▤</span><span><b>Embed</b><small>Build a rich message card</small></span></button>
+        <button class="plusitem" id="mbtns" role="menuitem"><span class="plusico buttonico">▣</span><span><b>Buttons</b><small>Add link buttons to your message</small></span></button>
+        <button class="plusitem" id="mpoll" role="menuitem"><span class="plusico pollico">☷</span><span><b>Poll</b><small>Ask a question with answers</small></span></button>
+        <button class="plusitem" id="mopts" role="menuitem"><span class="plusico optsico">⚙</span><span><b>Options</b><small>Configure delivery and mentions</small></span></button>
+      </div>
 
       <div class="box">
         <div id="files"></div>

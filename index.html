@@ -539,6 +539,34 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #senderprofilelist .profile-actions button{padding:6px 8px;font-size:11px}
 .userpanel .avbtn{object-fit:cover}
 
+
+/* Native-feeling mobile editors for composer actions */
+.editor-intro{display:flex;flex-direction:column;gap:3px;padding:8px 0 14px}.editor-intro strong{font-size:18px;color:var(--head)}.editor-intro span{font-size:13px;color:var(--muted)}
+.editor-section{padding:14px 0;border-top:1px solid var(--line)}.editor-section h3{margin:0 0 12px;color:var(--head);font-size:15px;font-weight:700}.editor-section>label{margin-top:10px}.editor-danger{padding:14px 0;border-top:1px solid var(--line)}
+#mobileEditor{display:none}
+@media(max-width:700px){
+ #mobileEditor.open{display:flex;position:fixed;inset:0;z-index:60;flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ .mobile-editor-head{height:54px;min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+ .mobile-editor-head strong{font-size:16px;color:var(--head)}.mobile-editor-head button{background:none;color:var(--link);padding:8px 4px;font-size:15px}.mobile-editor-head #mobileEditorDone{font-weight:700}
+ #mobileEditorContent{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 28px}
+ #mobileEditorContent #embpanel,#mobileEditorContent .xpanel{display:none;max-height:none;overflow:visible;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+ #mobileEditorContent #embpanel.open,#mobileEditorContent .xpanel.open{display:block}
+ #mobileEditorContent label{display:block;margin:12px 0 6px;font-size:11px;letter-spacing:.04em;color:var(--muted);font-weight:700}
+ #mobileEditorContent input:not([type=checkbox]):not([type=color]),#mobileEditorContent textarea,#mobileEditorContent select{width:100%;min-height:46px;padding:11px 12px;border:1px solid #3f4147;border-radius:10px;background:var(--input);color:var(--text);font:inherit;font-size:16px}
+ #mobileEditorContent textarea{min-height:116px;resize:vertical}
+ #mobileEditorContent input[type=color]{width:100%;height:46px;border-radius:10px;padding:4px;background:var(--input)}
+ #mobileEditorContent .g2{display:grid;grid-template-columns:1fr;gap:10px}
+ #mobileEditorContent .row{gap:8px;flex-wrap:wrap}#mobileEditorContent .row button{min-height:42px}
+ #mobileEditorContent .tgl{display:flex;align-items:center;gap:10px;font-size:14px;letter-spacing:0;color:var(--text);font-weight:500}
+ #mobileEditorContent .frow,#mobileEditorContent .brow{display:grid;grid-template-columns:1fr;gap:8px;padding:12px;background:var(--side);border:1px solid var(--line);border-radius:12px;margin:10px 0}
+ #mobileEditorContent .frow label{display:flex;align-items:center;gap:8px;letter-spacing:0;font-size:13px;color:var(--text)}
+ #mobileEditorContent .arow{grid-template-columns:minmax(0,1fr) 40px;gap:8px;margin:10px 0}
+ #mobileEditorContent .afield{min-width:0}#mobileEditorContent .afield input{width:100%}
+ #mobileEditorContent #embtabs{position:sticky;top:-14px;z-index:2;padding:8px 0 12px;background:var(--bg)}
+ #mobileEditorContent .etab{min-height:38px;border-radius:10px;padding:7px 14px}
+ #mobileEditorContent .editor-section>button,#mobileEditorContent .editor-danger button{min-height:42px}
+ #mobileEditorContent #p_multi{width:20px;height:20px}
+}
 </style>
 </head>
 <body>
@@ -575,39 +603,37 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
   <footer>
     <div id="embpanel">
+      <div class="editor-intro"><strong>Rich embed</strong><span>Build a card that appears with your message.</span></div>
       <div id="embtabs"></div>
-      <label>TITLE</label><input type="text" id="e_title">
-      <label>DESCRIPTION</label><textarea id="e_desc"></textarea>
-      <div class="g2">
-        <div><label>TITLE LINK</label><input type="text" id="e_url" placeholder="https://"></div>
-        <div><label>COLOR</label><input type="color" id="e_color" value="#5865f2"></div>
-        <div><label>AUTHOR NAME</label><input type="text" id="e_aname"></div>
-        <div><label>AUTHOR ICON URL</label><input type="text" id="e_aicon"></div>
-        <div><label>THUMBNAIL URL</label><input type="text" id="e_thumb"></div>
-        <div><label>IMAGE URL</label><input type="text" id="e_image"></div>
-        <div><label>FOOTER TEXT</label><input type="text" id="e_ftext"></div>
-        <div><label>FOOTER ICON URL</label><input type="text" id="e_ficon"></div>
-      </div>
-      <label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="e_ts"> Show timestamp</label>
-      <label>FIELDS</label><div id="fields"></div>
-      <div class="row"><button class="ghost" id="addfield">Add field</button><button class="ghost danger" id="rmembed">Remove this embed</button></div>
+      <section class="editor-section"><h3>Content</h3>
+        <label>TITLE</label><input type="text" id="e_title" maxlength="256" placeholder="Give your embed a title">
+        <label>DESCRIPTION</label><textarea id="e_desc" maxlength="4096" placeholder="Write a description..."></textarea>
+        <div class="g2"><div><label>TITLE LINK</label><input type="text" id="e_url" placeholder="https://"></div><div><label>COLOR</label><input type="color" id="e_color" value="#5865f2"></div></div>
+      </section>
+      <section class="editor-section"><h3>Author</h3><label>AUTHOR NAME</label><input type="text" id="e_aname"><label>AUTHOR ICON URL</label><input type="url" id="e_aicon" placeholder="https://"></section>
+      <section class="editor-section"><h3>Media</h3><label>THUMBNAIL URL</label><input type="url" id="e_thumb" placeholder="https://"><label>IMAGE URL</label><input type="url" id="e_image" placeholder="https://"></section>
+      <section class="editor-section"><h3>Footer</h3><label>FOOTER TEXT</label><input type="text" id="e_ftext"><label>FOOTER ICON URL</label><input type="url" id="e_ficon" placeholder="https://"><label class="tgl"><input type="checkbox" id="e_ts"> Show timestamp</label></section>
+      <section class="editor-section"><h3>Fields</h3><div id="fields"></div><button class="ghost" id="addfield">＋ Add field</button></section>
+      <div class="editor-danger"><button class="ghost danger" id="rmembed">Remove this embed</button></div>
     </div>
 
     <div id="btnpanel" class="xpanel">
+      <div class="editor-intro"><strong>Link buttons</strong><span>Buttons open a URL. Webhooks cannot create interactive buttons.</span></div>
       <label>LINK BUTTONS (UP TO 5)</label>
       <div class="hint">Webhooks can only send link buttons, not buttons that do something when clicked.</div>
       <div id="btnrows"></div>
       <div class="row"><button class="ghost" id="addbtn">Add button</button><button class="ghost danger" id="rmbtns">Remove buttons</button></div>
     </div>
     <div id="pollpanel" class="xpanel">
-      <label>QUESTION</label><input type="text" id="p_q" maxlength="300">
+      <div class="editor-intro"><strong>Create poll</strong><span>Add a question and at least two answers.</span></div>
+      <section class="editor-section"><h3>Question</h3><label>QUESTION</label><input type="text" id="p_q" maxlength="300">
       <label>ANSWERS (2 TO 10)</label><div id="p_ans"></div>
-      <div class="row"><button class="ghost" id="addans">+ Add another answer</button></div>
-      <div class="g2">
+      <div class="row"><button class="ghost" id="addans">＋ Add another answer</button></div></section>
+      <section class="editor-section"><h3>Poll settings</h3><div class="g2">
         <div><label>DURATION</label><select id="p_dur"><option value="1">1 hour</option><option value="4">4 hours</option><option value="8">8 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option><option value="168">1 week</option><option value="336">2 weeks</option></select></div>
         <div><label class="tgl"><input type="checkbox" id="p_multi"> Allow multiple answers</label></div>
       </div>
-      <div class="row" style="margin-top:8px"><button class="ghost danger" id="rmpoll">Remove poll</button></div>
+      </section><div class="editor-danger"><button class="ghost danger" id="rmpoll">Remove poll</button></div>
     </div>
     <div id="optpanel" class="xpanel">
       <label>SEND OPTIONS (NEXT MESSAGE ONLY)</label>
@@ -666,6 +692,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
     </div>
   </footer>
+  <section id="mobileEditor" aria-hidden="true"><header class="mobile-editor-head"><button type="button" id="mobileEditorBack">Cancel</button><strong id="mobileEditorTitle">Editor</strong><button type="button" id="mobileEditorDone">Done</button></header><div id="mobileEditorContent"></div></section>
 </main>
 
 <aside id="side"></aside>
@@ -1738,15 +1765,27 @@ const markBar=()=>Object.keys(PANELS).forEach(k=>document.querySelector(`#tbar [
 let openPanelKey=null;
 const featOn=k=>k==='emb'?embedOn:k==='btn'?btnOn:k==='poll'?pollOn:false;
 function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k];$(P.btn).textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
+const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
+function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
+function restoreEditorPanels(){
+  Object.keys(PANELS).forEach(k=>{const panel=$(PANELS[k].el);if(panel.parentElement===$('mobileEditorContent'))document.querySelector('footer').insertBefore(panel,$('chips'));});
+  $('mobileEditor').classList.remove('open');$('mobileEditor').setAttribute('aria-hidden','true');
+}
 function showPanel(k){
+  if(isMobileEditor()){
+    Object.keys(PANELS).forEach(j=>{const panel=$(PANELS[j].el);panel.classList.remove('open');$('mobileEditorContent').append(panel)});
+    $('mobileEditorTitle').textContent=MOBILE_EDITOR_TITLES[k];$('mobileEditor').classList.add('open');$('mobileEditor').setAttribute('aria-hidden','false');
+  } else restoreEditorPanels();
   Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.toggle('open',j===k));
   if(k==='emb'){embedOn=true;renderEmbTabs();if(!$('fields').children.length)addField()}
   if(k==='btn'){btnOn=true;renderBtnRows()}
   if(k==='poll'){pollOn=true;renderPollForm()}
   if(k==='opt')optsToForm();
   openPanelKey=k;labelPanels();renderChips();updatePreview();
+  if(isMobileEditor())$('mobileEditorContent').scrollTop=0;
 }
-function hidePanels(){Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.remove('open'));openPanelKey=null;labelPanels();renderChips();updatePreview()}
+function hidePanels(){Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.remove('open'));restoreEditorPanels();openPanelKey=null;labelPanels();renderChips();updatePreview()}
+$('mobileEditorBack').onclick=hidePanels;$('mobileEditorDone').onclick=hidePanels;
 function disableFeature(k){
   if(k==='emb'){embedsState=[newEmbed()];embIdx=0;stateToForm();embedOn=false}
   if(k==='btn'){btnState=[newBtn()];renderBtnRows();btnOn=false}

@@ -2068,7 +2068,7 @@ async function send(){
   };
   async function post(){
   try{
-    const res=await fetch(w.url+query,{method:'POST',body:fd});
+    const res=await fetchDiscord(w.url+query,{method:'POST',body:fd});
     row.classList.remove('sending');
     if(res.ok){unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
       const thread=(j.channel_id&&w.channelId&&j.channel_id!==w.channelId)?j.channel_id:tid;
@@ -2078,16 +2078,34 @@ async function send(){
       if(usedName&&thread){opts.tid=thread;opts.tname='';opts.tags='';optsToForm();formToOpts()}
     }}
     else{let t='';try{t=(await res.json()).message}catch(e){}fail('Failed ('+res.status+') '+(t||''))}
-  }catch(e){row.classList.remove('sending');fail('Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.')}
+  }catch(e){row.classList.remove('sending');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.')}
   }
   await post();
 }
 
 /* ---------- webhook tools and raw payload ---------- */
 const whIdOf=u=>{const m=/webhooks\/(\d+)\//.exec(u||'');return m?m[1]:''};
+async function fetchDiscord(url,options={},maxRetries=3){
+  for(let attempt=0;attempt<=maxRetries;attempt++){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+    let response;
+    try{response=await fetch(url,{...options,signal:controller.signal})}
+    catch(e){
+      if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
+      throw Object.assign(new Error('network'),{net:true});
+    }finally{clearTimeout(timer)}
+    if(response.status===429&&attempt<maxRetries){
+      const j=await response.clone().json().catch(()=>({}));
+      const retry=Number(j.retry_after),delay=Number.isFinite(retry)&&retry>0?Math.min(retry*1000,30000):1000;
+      await new Promise(resolve=>setTimeout(resolve,delay+100));
+      continue;
+    }
+    return response;
+  }
+}
 async function restJson(method,target,body,authHeader,absolute){
   const headers={};if(body)headers['Content-Type']='application/json';if(authHeader)headers.Authorization=authHeader;
-  const r=await fetch(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined});
+  const r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined});
   const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
   if(!r.ok)throw Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status});
   return j;

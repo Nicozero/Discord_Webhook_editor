@@ -1,0 +1,230 @@
+/* ---------- modals ---------- */
+const openM=id=>$(id).classList.add('open'),closeM=id=>$(id).classList.remove('open');
+document.querySelectorAll('.ov').forEach(o=>{o.addEventListener('mousedown',e=>{if(e.target===o)o.classList.remove('open')});o.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>o.classList.remove('open'))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'));closePops()}});
+
+/* webhooks */
+$('whgo').onclick=async()=>{
+  const url=$('whurl').value.trim().split('?')[0],st=$('whstat');st.style.color='';
+  if(!WH_RE.test(url)){st.style.color='var(--red)';st.textContent='That does not look like a Discord webhook URL.';return}
+  if(store.webhooks.some(w=>w.url===url)){st.style.color='var(--red)';st.textContent='This webhook is already saved.';return}
+  $('whgo').disabled=true;st.textContent='Reading webhook\u2026';
+  const w={url};await resolveWebhook(w);
+  store.webhooks.push(w);store.wh=store.webhooks.length-1;save();
+  $('whgo').disabled=false;closeM('mWebhook');renderAll();
+};
+$('whurl').addEventListener('keydown',e=>{if(e.key==='Enter')$('whgo').click()});
+
+/* avatars */
+function renderAvGrid(){
+  const g=$('avgrid');g.innerHTML='';
+  store.avatars.forEach((u,i)=>{
+    const im=el('img',{src:u,alt:''});im.onclick=()=>{store.av=i;save();closeM('mAvatar');renderAll()};
+    const x=el('button',{class:'x',text:'\u00d7',title:'Remove'});x.onclick=e=>{e.stopPropagation();store.avatars.splice(i,1);store.av=0;save();renderAvGrid();renderIdentity();updatePreview()};
+    g.append(el('div',{class:'avc'+(i===store.av?' on':'')},im,x));
+  });
+  if(!store.avatars.length)g.append(el('div',{class:'hint',text:'No saved avatars yet. Add one below.'}));
+}
+$('curav').onclick=()=>{toggleNav(false);closeM('mSettings');$('avstat').textContent='';renderAvGrid();openM('mAvatar')};
+function addAvatar(){
+  const u=$('avurl').value.trim(),st=$('avstat');
+  if(!/^https?:\/\//i.test(u)){st.style.color='var(--red)';st.textContent='Enter an image URL starting with https://';return}
+  store.avatars.push(u);store.av=store.avatars.length-1;save();$('avurl').value='';st.textContent='';renderAvGrid();renderAll();
+}
+$('avadd').onclick=addAvatar;$('avurl').addEventListener('keydown',e=>{if(e.key==='Enter')addAvatar()});
+$('name').oninput=e=>{store.name=e.target.value;save();updatePreview()};
+
+function gatewayGuilds(token,bot){
+  return new Promise((resolve,reject)=>{
+    let ws;try{ws=new WebSocket('wss://gateway.discord.gg/?v=10&encoding=json')}catch(e){return reject(new Error('gateway unavailable'))}
+    const got={};let need=0,ready=false,done=false,timer;
+    const finish=err=>{if(done)return;done=true;clearTimeout(timer);try{ws.close()}catch(e){}err?reject(err):resolve(Object.values(got))};
+    const norm=g=>{const p=g.properties||g;return{id:g.id,name:p.name,icon:p.icon,emojis:g.emojis||p.emojis||[],channels:g.channels||p.channels||[],stickers:g.stickers||p.stickers||[]}};
+    timer=setTimeout(()=>finish(Object.keys(got).length?null:new Error('gateway timed out')),12000);
+    ws.onmessage=ev=>{
+      const m=JSON.parse(ev.data);
+      if(m.op===10)ws.send(JSON.stringify({op:2,d:bot?{token,intents:1,properties:{os:'linux',browser:'webhook-sender',device:'webhook-sender'}}:{token,properties:{os:'Windows',browser:'Chrome',device:''},compress:false,presence:{status:'unknown',since:0,activities:[],afk:false}}}));
+      else if(m.t==='READY'){ready=true;const gs=m.d.guilds||[];need=gs.length;gs.forEach(g=>{if(g.emojis||g.properties)got[g.id]=norm(g)});if(Object.keys(got).length>=need)finish()}
+      else if(m.t==='GUILD_CREATE'){got[m.d.id]=norm(m.d);if(ready&&Object.keys(got).length>=need)finish()}
+      else if(m.op===9)finish(new Error('gateway rejected the token'));
+    };
+    ws.onclose=e=>{if(!done)finish(Object.keys(got).length?null:new Error(e.code===4004?'gateway rejected the token':'gateway closed ('+e.code+')'))};
+    ws.onerror=()=>{};
+  });
+}
+/* token */
+let rawTok=null,serverList=[];const sel=new Set();
+const countSel=()=>{$('srvcount').textContent=`(${sel.size} of ${serverList.length} selected)`};
+function renderServers(){
+  const list=$('srvlist'),q=$('srvsearch').value.trim().toLowerCase();
+  $('srvbox').hidden=!serverList.length;$('tokload').hidden=!serverList.length;list.innerHTML='';
+  serverList.filter(g=>!q||g.name.toLowerCase().includes(q)).forEach(g=>{
+    const cb=el('input',{type:'checkbox'});cb.checked=sel.has(g.id);
+    cb.onchange=()=>{cb.checked?sel.add(g.id):sel.delete(g.id);countSel()};
+    list.append(el('label',{class:'srow'},cb,g.icon?el('img',{src:g.icon,alt:'',loading:'lazy'}):el('span',{class:'ph',text:g.name.trim().charAt(0).toUpperCase()}),el('span',{text:g.name})));
+  });
+  countSel();
+}
+const shown=()=>{const q=$('srvsearch').value.trim().toLowerCase();return serverList.filter(g=>!q||g.name.toLowerCase().includes(q))};
+$('srvsearch').oninput=renderServers;
+$('srvall').onclick=()=>{shown().forEach(g=>sel.add(g.id));renderServers()};
+$('srvnone').onclick=()=>{shown().forEach(g=>sel.delete(g.id));renderServers()};
+$('tokbtn').onclick=()=>{$('tokstat').style.color='';$('tokstat').textContent=auth?'Connected. Choose servers and press Load selected.':'';renderServers();openM('mToken')};
+$('tokclear').onclick=()=>{groups.length=0;groupsVer++;delete store.emojiCache;save();imgCache.clear();renderPicker();renderSrvManage();$('tokstat').style.color='';$('tokstat').textContent='Saved emoji list cleared.'};
+$('tokforget').onclick=()=>{auth=null;rawTok=null;serverList=[];sel.clear();$('tok').value='';renderServers();$('tokstat').style.color='';$('tokstat').textContent='Token forgotten.'};
+
+$('tokgo').onclick=async()=>{
+  const st=$('tokstat'),btn=$('tokgo');
+  const token=$('tok').value.trim().replace(/^["']+|["']+$/g,'').replace(/^Bot\s+/i,'');
+  if(!token){st.style.color='var(--red)';st.textContent='Paste a token first.';return}
+  const mode=$('toktype').value,cands=mode==='bot'?['Bot ']:mode==='user'?['']:['Bot ',''];
+  btn.disabled=true;st.style.color='';st.textContent='Checking token\u2026';
+  try{
+    let a=null,me=null,lastErr=null;
+    for(const p of cands){try{me=await api('/users/@me',p+token);a=p+token;break}catch(e){lastErr=e;if(e.net)break}}
+    if(!a)throw lastErr;
+    // Keep an existing session intact unless identity and server-list checks both succeed.
+    const guilds=await api('/users/@me/guilds',a);
+    auth=a;rawTok=token;
+    serverList=guilds.map(g=>({id:g.id,name:g.name,icon:g.icon?`https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=32`:null}));
+    serverList.forEach(g=>{guildCache[g.id]={name:g.name,icon:g.icon}});
+    store.gcache=guildCache;save();
+    sel.clear();(store.selGuilds||[]).forEach(id=>{if(serverList.some(g=>g.id===id))sel.add(id)});
+    $('tok').value='';st.style.color='var(--green)';
+    st.textContent=serverList.length?`Signed in as ${me.username}. ${serverList.length} servers found. Tick the ones to load.`:`Signed in as ${me.username}, but this account is in no servers.`;
+    renderServers();renderAll();
+  }catch(e){st.style.color='var(--red)';st.textContent=errMsg(e)}
+  finally{btn.disabled=false}
+};
+
+$('tokload').onclick=async()=>{
+  const st=$('tokstat'),btn=$('tokload');
+  if(!auth){st.style.color='var(--red)';st.textContent='Connect first.';return}
+  const picked=serverList.filter(g=>sel.has(g.id));
+  if(!picked.length){st.style.color='var(--red)';st.textContent='Tick at least one server.';return}
+  store.selGuilds=[...sel];save();
+  btn.disabled=true;$('tokgo').disabled=true;st.style.color='';
+  const fresh=[];let total=0,failed=0,chFailed=0,done=0;const codes={};restBlocked=false;
+  const order={};serverList.forEach((g,i)=>order[g.id]=i);
+  const queue=picked.slice();
+  const worker=async()=>{
+    while(queue.length){
+      const g=queue.shift();
+      try{const chs=await api(`/guilds/${g.id}/channels`,auth);chs.forEach(c=>store.ccache[c.id]=c.name)}catch(e){chFailed++}
+      try{
+        let list,stk=null;
+        try{list=await api(`/guilds/${g.id}/emojis`,auth)}
+        catch(e1){if(e1.net)throw e1;const full=await api(`/guilds/${g.id}`,auth);list=full.emojis||[];stk=full.stickers||[]}
+        if(stk===null){try{stk=await api(`/guilds/${g.id}/stickers`,auth)}catch(e2){stk=[]}}
+        const stickers=stk.map(x=>({id:x.id,name:x.name,fmt:x.format_type}));
+        if(list.length||stickers.length){fresh.push({gid:g.id,name:g.name,icon:g.icon,emojis:list.filter(e=>e.available!==false).map(e=>({id:e.id,name:e.name,animated:!!e.animated})),stickers});total+=list.length}
+      }catch(e){failed++;const k=e.net?'network':(e.status||e.message);codes[k]=(codes[k]||0)+1}
+      done++;st.textContent=`Loaded ${done} of ${picked.length} servers\u2026`;
+    }
+  };
+  try{
+    await Promise.all([worker(),worker(),worker(),worker()]);
+    if(failed===picked.length||chFailed===picked.length){
+      st.textContent='The browser blocked the server requests. Trying the Discord gateway\u2026';
+      try{
+        const gl=await gatewayGuilds(rawTok,auth.startsWith('Bot '));
+        const whG=new Set(store.webhooks.map(w=>w.guildId));
+        fresh.length=0;total=0;let got=0;
+        gl.forEach(g=>{
+          if(sel.has(g.id)||whG.has(g.id))(g.channels||[]).forEach(c=>{store.ccache[c.id]=c.name});
+          if(!sel.has(g.id))return;got++;
+          const icon=g.icon?`https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=32`:null;
+          const em=(g.emojis||[]).filter(e=>e.available!==false).map(e=>({id:e.id,name:e.name,animated:!!e.animated}));
+          const stickers=(g.stickers||[]).map(x=>({id:x.id,name:x.name,fmt:x.format_type}));
+          if(em.length||stickers.length){fresh.push({gid:g.id,name:g.name,icon,emojis:em,stickers});total+=em.length}
+        });
+        failed=Math.max(0,picked.length-got);for(const k in codes)delete codes[k];
+      }catch(e){codes['gateway: '+e.message]=1}
+    }
+    const merged=new Map(groups.map(g=>[g.gid,g]));fresh.sort((x,y)=>(order[x.gid]??0)-(order[y.gid]??0)).forEach(g=>merged.set(g.gid,g));
+    groups.length=0;groups.push(...merged.values());groupsVer++;
+    st.textContent='Updating saved webhooks\u2026';
+    for(const w of store.webhooks)await resolveWebhook(w);
+    store.emojiCache=groups.slice();restBlocked=chFailed===picked.length;save();
+    st.style.color=total?'var(--green)':'var(--red)';
+    st.textContent=`Loaded ${total} emoji and ${fresh.reduce((a,g)=>a+(g.stickers||[]).filter(x=>x.fmt!==3).length,0)} stickers from ${fresh.length} of ${picked.length} selected servers (${groups.length} servers in the picker).`+(failed?` ${failed} could not be read (${Object.entries(codes).map(([k,v])=>k+(v>1?' x'+v:'')).join(', ')}).`:'');
+    renderAll();renderPicker();
+  }catch(e){st.style.color='var(--red)';st.textContent=errMsg(e)}
+  finally{btn.disabled=false;$('tokgo').disabled=false}
+};
+
+
+/* ---------- settings ---------- */
+const whSel=new Set();let editUrl=null,rmArm=null;
+const applyUi=()=>{const z=(store.ui||100)/100;document.body.style.zoom=z;document.documentElement.style.setProperty('--z',z)};
+$('uisize').oninput=e=>{store.ui=+e.target.value;$('uival').textContent=store.ui+'%';applyUi();save()};
+$('uireset').onclick=()=>{store.ui=100;$('uisize').value=100;$('uival').textContent='100%';applyUi();save()};
+$('ttlsel').onchange=e=>{store.ttl=+e.target.value;save();if(!store.ttl){msgDB=[];saveMsgs()}};
+const rmSrv=new Set();
+const updSrvRm=()=>{const b=$('srvrm');b.disabled=!rmSrv.size;b.textContent='Remove selected from picker'+(rmSrv.size?' ('+rmSrv.size+')':'')};
+function renderSrvManage(){
+  const box=$('srvmanage');box.innerHTML='';
+  if(!groups.length){box.append(el('div',{class:'hint',style:'padding:8px 10px',text:'No servers loaded yet.'}));updSrvRm();return}
+  groups.forEach(g=>{
+    const cb=el('input',{type:'checkbox'});cb.checked=rmSrv.has(g.gid);cb.onchange=()=>{cb.checked?rmSrv.add(g.gid):rmSrv.delete(g.gid);updSrvRm()};
+    const ns=(g.stickers||[]).filter(x=>x.fmt!==3).length;
+    box.append(el('label',{class:'srow'},cb,g.icon?el('img',{src:g.icon,alt:''}):el('span',{class:'ph',text:g.name.trim().charAt(0).toUpperCase()}),el('span',{text:g.name+' ('+g.emojis.length+' emoji'+(ns?', '+ns+' stickers':'')+')'})));
+  });
+  updSrvRm();
+}
+$('srvrm').onclick=()=>{
+  for(let i=groups.length-1;i>=0;i--)if(rmSrv.has(groups[i].gid))groups.splice(i,1);
+  rmSrv.clear();store.emojiCache=groups.slice();groupsVer++;save();renderSrvManage();renderPicker();
+};
+const openSettings=()=>{renderSrvManage();$('uisize').value=store.ui||100;$('uival').textContent=(store.ui||100)+'%';$('ttlsel').value=String(store.ttl===undefined?-1:store.ttl);toggleNav(false);$('animtoggle').checked=!!store.anim;editUrl=null;whSel.clear();renderWhList();openM('mSettings')};
+$('setbtn').onclick=openSettings;$('setbtn2').onclick=openSettings;
+$('animtoggle').onchange=e=>{store.anim=e.target.checked;save();renderPicker()};
+$('tokbtn').addEventListener('click',()=>closeM('mSettings'));
+function moveWh(i,d){
+  const j=i+d;if(j<0||j>=store.webhooks.length)return;
+  const cur=curWh();[store.webhooks[i],store.webhooks[j]]=[store.webhooks[j],store.webhooks[i]];
+  store.wh=store.webhooks.indexOf(cur);save();renderAll();renderWhList();
+}
+function renderWhList(){
+  const box=$('whlist');box.innerHTML='';
+  if(!store.webhooks.length){box.append(el('div',{class:'hint',style:'padding:12px',text:'No webhooks saved yet.'}))}
+  const q=$('whsearch').value.trim().toLowerCase();
+  let shown=0;
+  store.webhooks.forEach((w,i)=>{
+    if(q&&!([chanLabel(w),guildLabel(w),w.whName||'',w.url].join(' ').toLowerCase().includes(q)))return;
+    shown++;
+    if(editUrl===w.url){
+      const ch=el('input',{type:'text',placeholder:w.channelName||w.whName||'Channel name'}),gd=el('input',{type:'text',placeholder:w.guildName||'Server name'});
+      ch.value=w.chanCustom||'';gd.value=w.guildCustom||'';
+      const save1=el('button',{text:'Save',onclick:()=>{
+        w.chanCustom=ch.value.trim()||undefined;const g=gd.value.trim()||undefined;
+        store.webhooks.forEach(x=>{if(x===w||(w.guildId&&x.guildId===w.guildId))x.guildCustom=g});
+        editUrl=null;save();renderAll();renderWhList();}});
+      const reset=el('button',{class:'ghost',text:'Reset names',onclick:()=>{ch.value='';gd.value=''}});
+      const cancel=el('button',{class:'ghost',text:'Cancel',onclick:()=>{editUrl=null;renderWhList()}});
+      box.append(el('div',{class:'wedit'},el('label',{text:'CHANNEL NAME'}),ch,el('label',{text:'SERVER NAME (applies to the whole server)'}),gd,el('div',{class:'acts'},reset,cancel,save1)));
+      return;
+    }
+    const icon=w.guildIcon||w.whAvatar;
+    const cb=el('input',{type:'checkbox'});cb.checked=whSel.has(w.url);
+    cb.onchange=()=>{cb.checked?whSel.add(w.url):whSel.delete(w.url);updRm()};
+    box.append(el('div',{class:'wrow'},cb,
+      icon?el('img',{src:icon,alt:''}):el('span',{class:'ph',text:guildLabel(w).trim().charAt(0).toUpperCase()}),
+      el('div',{class:'tx'},el('b',{text:'# '+chanLabel(w)}),el('small',{text:guildLabel(w)})),
+      el('button',{class:'ghost',text:'\u2191',title:'Move up',onclick:()=>moveWh(i,-1)}),
+      el('button',{class:'ghost',text:'\u2193',title:'Move down',onclick:()=>moveWh(i,1)}),
+      el('button',{class:'ghost',text:'\u270E',title:'Rename',onclick:()=>{editUrl=w.url;renderWhList()}})));
+  });
+  if(store.webhooks.length&&!shown)box.append(el('div',{class:'hint',style:'padding:12px',text:'No webhooks match this search.'}));
+  updRm();
+}
+$('whsearch').oninput=renderWhList;
+function updRm(){const b=$('whrm');clearTimeout(rmArm);b.dataset.arm='';b.textContent='Remove selected'+(whSel.size?' ('+whSel.size+')':'');b.disabled=!whSel.size}
+$('whrm').onclick=()=>{
+  const b=$('whrm');
+  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to remove '+whSel.size;rmArm=setTimeout(()=>{b.dataset.arm='';updRm()},3000);return}
+  b.dataset.arm='';const cur=curWh();
+  store.webhooks=store.webhooks.filter(w=>!whSel.has(w.url));whSel.clear();
+  store.wh=Math.max(0,store.webhooks.indexOf(cur));save();purge();renderAll();renderWhList();
+};
+

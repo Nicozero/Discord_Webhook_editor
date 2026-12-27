@@ -1,12 +1,15 @@
 /* ---------- + menu, files ---------- */
 let kbEl=null;
 function closePops(keep){
-  ['plusmenu','picker'].forEach(i=>$(i).classList.remove('open'));
+  ['plusmenu','picker','plusbackdrop'].forEach(i=>$(i).classList.remove('open'));
+  $('plus').setAttribute('aria-expanded','false');
   $('emojibtn').innerHTML=SV.mood;$('picker').classList.remove('full');$('picker').style.height='';$('picker').style.transition='';pkExpanded=false;
   document.querySelectorAll('.etarget').forEach(x=>x.classList.remove('etarget'));
   if(!keep&&kbEl){kbEl.setAttribute('inputmode','text');kbEl=null}
 }
-$('plus').onclick=e=>{e.stopPropagation();const o=$('plusmenu').classList.contains('open');closePops();if(!o)$('plusmenu').classList.add('open')};
+$('plus').onclick=e=>{e.stopPropagation();const o=$('plusmenu').classList.contains('open');closePops();if(!o){$('plusmenu').classList.add('open');$('plusbackdrop').classList.add('open');$('plus').setAttribute('aria-expanded','true')}};
+$('plusclose').onclick=closePops;
+$('plusbackdrop').onclick=closePops;
 $('mfile').onclick=()=>{closePops();$('filein').click()};
 document.addEventListener('click',e=>{
   if(e.target.closest('.pop'))return;

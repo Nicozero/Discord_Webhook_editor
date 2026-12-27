@@ -502,3 +502,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
  .plusico{width:42px;height:42px}
 }
 @media(prefers-reduced-motion:reduce){#plusmenu,#plusbackdrop{animation:none!important;transition:none!important}}
+
+.format-tools{display:flex;gap:8px;padding:8px 8px 10px 58px}
+.format-tools[hidden]{display:none}
+.format-tools .fmt{min-width:42px;height:38px;border-radius:8px;background:#3a3c43;color:var(--text);font-size:14px}
+.format-tools .fmt:hover{background:var(--blurple);color:#fff}
+.formatico{font-weight:800;font-size:17px}

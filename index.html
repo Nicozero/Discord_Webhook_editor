@@ -524,6 +524,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 .profile-info b{color:var(--head)}.profile-info small{font-size:12px;color:var(--muted)}
 .profile-actions button{padding:6px 10px;font-size:12px}.profile-current{font-size:11px;color:#aeb5ff;font-weight:700}
 @media(max-width:700px){.profile-switch{max-width:76px;padding:5px;font-size:10px}}
+
+.sender-profile-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none}
+#senderprofilelist{display:flex;flex-direction:column;gap:6px;margin:12px 0;max-height:42vh;overflow:auto}
+#senderprofilelist .profile-row{gap:9px}
+#senderprofilelist .profile-actions{gap:4px}
+#senderprofilelist .profile-actions button{padding:6px 8px;font-size:11px}
+.userpanel .avbtn{object-fit:cover}
 </style>
 </head>
 <body>
@@ -655,6 +662,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 <aside id="side"></aside>
 
+<div class="ov" id="mSenderProfiles"><div class="dlg"><h2>Sender profiles</h2><div class="hint">Save combinations of display name and avatar, then switch between them instantly. These are separate from workspace profiles.</div><div id="senderprofilelist"></div><div class="acts"><button class="ghost" id="senderprofilesave">Save current identity</button><button class="ghost" id="senderprofileavatar">Manage avatars</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
 <div class="ov" id="mProfiles"><div class="dlg"><h2>Profiles</h2><div class="hint">Each profile has its own saved webhook list, selected webhook, avatar and sender name. Discord tokens stay in tab memory and are not saved in profiles.</div><div id="profilelist"></div><div class="acts"><button class="ghost" id="profilecreate">New profile</button><button class="ghost" id="profilerename">Rename current</button><button class="ghost danger" id="profiledelete">Delete current</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
 <div class="ov" id="mSettings"><div class="dlg">
   <h2>Settings</h2>
@@ -787,7 +795,7 @@ const SV={
 };
 document.querySelectorAll('[data-ic]').forEach(n=>{n.innerHTML=SV[n.dataset.ic]});
 const icon=(k,cls='ic')=>{const n=el('span',{class:cls});n.innerHTML=SV[k];return n};
-const DEFAULT_AV='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#5865f2"/><circle cx="40" cy="32" r="14" fill="#fff"/><rect x="16" y="50" width="48" height="30" rx="16" fill="#fff"/></svg>');
+const DEFAULT_AV='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" rx="40" fill="#5865f2"/><path fill="#fff" d="M59 22a49 49 0 0 0-12-4l-1.5 3a45 45 0 0 0-11 0L33 18a49 49 0 0 0-12 4C13 33 11 44 12 55a49 49 0 0 0 15 8l3-5-5-2 1-1a35 35 0 0 0 28 0l1 1-5 2 3 5a49 49 0 0 0 15-8c1-13-2-24-9-33ZM29 46c-3 0-5-3-5-6s2-6 5-6 5 3 5 6-2 6-5 6Zm22 0c-3 0-5-3-5-6s2-6 5-6 5 3 5 6-2 6-5 6Z"/></svg>');
 const groups=[];
 const emojiSrc=(id,animated,size)=>animated?`https://cdn.discordapp.com/emojis/${id}.gif?size=${size}`:`https://cdn.discordapp.com/emojis/${id}.webp?size=${size}&animated=false`;
 const thumbUrl=e=>`https://cdn.discordapp.com/emojis/${e.id}.webp?size=32&animated=false`;
@@ -817,8 +825,10 @@ function withTone(ch,tone){
 }
 
 /* ---------- state ---------- */
-let store={webhooks:[],avatars:['https://cdn.discordapp.com/attachments/641521299805437972/696635031250010153/avatar_Yoshino_Koharu_mk2.png'],wh:0,av:0,name:'Yoshino_Koharu',recent:[],tone:0};
+let store={webhooks:[],avatars:[],wh:0,av:0,name:'Discord',recent:[],tone:0};
 try{const s=JSON.parse(localStorage.getItem('whsender2')||'null');if(s)store=Object.assign(store,s)}catch(e){}
+if(store.name==='Yoshino_Koharu')store.name='Discord';
+if(Array.isArray(store.avatars))store.avatars=store.avatars.filter(u=>!String(u).includes('avatar_Yoshino_Koharu_mk2.png'));
 delete store.wk_url; delete store.wk_key;
 const profileFields=['webhooks','avatars','wh','av','name'];
 const profileId=()=>('profile-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8));
@@ -826,6 +836,7 @@ const profileSnapshot=()=>Object.fromEntries(profileFields.map(k=>[k,structuredC
 const activeProfile=()=>store.profiles?.find(p=>p.id===store.activeProfileId);
 function applyProfile(p){profileFields.forEach(k=>{if(p[k]!==undefined)store[k]=structuredClone(p[k])});store.webhooks=Array.isArray(store.webhooks)?store.webhooks:[];store.avatars=Array.isArray(store.avatars)?store.avatars:[];store.wh=Math.max(0,Math.min(Number(store.wh)||0,Math.max(0,store.webhooks.length-1)));store.av=Math.max(0,Number(store.av)||0)}
 if(!Array.isArray(store.profiles)||!store.profiles.length){const first={id:profileId(),label:'Default',...profileSnapshot()};store.profiles=[first];store.activeProfileId=first.id}else{store.profiles=store.profiles.filter(p=>p&&typeof p.id==='string');if(!store.profiles.length){const first={id:profileId(),label:'Default',...profileSnapshot()};store.profiles=[first];store.activeProfileId=first.id}if(!store.profiles.some(p=>p.id===store.activeProfileId))store.activeProfileId=store.profiles[0].id;applyProfile(activeProfile())}
+store.profiles.forEach(p=>{if(p.name==='Yoshino_Koharu')p.name='Discord';if(Array.isArray(p.avatars))p.avatars=p.avatars.filter(u=>!String(u).includes('avatar_Yoshino_Koharu_mk2.png'))});
 const save=()=>{try{const p=activeProfile();if(p)Object.assign(p,profileSnapshot());localStorage.setItem('whsender2',JSON.stringify(store))}catch(e){warnSave()}};
 let auth=null;const guildCache={};
 store.ccache=store.ccache||{};Object.assign(guildCache,store.gcache||{});
@@ -983,7 +994,7 @@ function renderHeader(){
   $('sub').textContent=w?(w.guildCustom||w.guildName||(w.guildId?'Server '+w.guildId:'')):'Press + in the server list to add a webhook';
   renderWelcome();
 }
-function renderIdentity(){$('curav').src=curAv();$('name').value=store.name||'';const w=curWh();$('upsub').textContent=w&&w.whName?'via '+w.whName:'Sending via webhook';const p=activeProfile();$('profilebtn').textContent=p?p.label:'Default'}
+function renderIdentity(){$('curav').src=curAv();$('name').value=store.name||'Discord';$('curav').title='Switch sender profile';const w=curWh();$('upsub').textContent=w&&w.whName?'via '+w.whName:'Sending via webhook';const p=activeProfile();$('profilebtn').textContent=p?p.label:'Default'}
 function renderProfiles(){const list=$('profilelist');list.innerHTML='';store.profiles.forEach(p=>{const row=el('div',{class:'profile-row'+(p.id===store.activeProfileId?' active':'')});const info=el('div',{class:'profile-info'},el('b',{text:p.label}),el('small',{text:(p.webhooks||[]).length+' saved webhooks'}));const actions=el('div',{class:'profile-actions'});if(p.id===store.activeProfileId)actions.append(el('span',{class:'profile-current',text:'Current'}));else actions.append(el('button',{class:'ghost',text:'Switch',onclick:()=>switchProfile(p.id)}));row.append(info,actions);list.append(row)});$('profiledelete').disabled=store.profiles.length<=1}
 function openProfiles(){renderProfiles();openM('mProfiles')}
 function switchProfile(id){if(id===store.activeProfileId)return;if(getText().trim()||pending.length||embedOn||btnOn||pollOn){const c=$('count');c.hidden=false;c.textContent='Send or clear your current message before switching profiles.';return}save();const p=store.profiles.find(x=>x.id===id);if(!p)return;store.activeProfileId=id;applyProfile(p);feedUrl=null;fileStash.clear();save();closeM('mProfiles');renderAll();if(auth)store.webhooks.forEach(w=>resolveWebhook(w).then(renderAll))}
@@ -1047,7 +1058,28 @@ function renderAvGrid(){
   });
   if(!store.avatars.length)g.append(el('div',{class:'hint',text:'No saved avatars yet. Add one below.'}));
 }
-$('curav').onclick=()=>{toggleNav(false);closeM('mSettings');$('avstat').textContent='';renderAvGrid();openM('mAvatar')};
+function renderSenderProfiles(){
+  const list=$('senderprofilelist');list.innerHTML='';
+  store.senderProfiles=Array.isArray(store.senderProfiles)?store.senderProfiles:[];
+  store.senderProfiles.forEach((p,i)=>{
+    const active=p.name===store.name&&p.avatar===curAv();
+    const row=el('div',{class:'profile-row'+(active?' active':'')});
+    const img=el('img',{class:'sender-profile-avatar',src:p.avatar||DEFAULT_AV,alt:''});
+    const info=el('div',{class:'profile-info'},el('b',{text:p.name||'Discord'}));
+    const actions=el('div',{class:'profile-actions'});
+    if(active)actions.append(el('span',{class:'profile-current',text:'Current'}));
+    else actions.append(el('button',{class:'ghost',text:'Use',onclick:()=>{store.name=p.name||'Discord';store.avatars=p.avatar?[p.avatar]:[];store.av=0;save();closeM('mSenderProfiles');renderAll();updatePreview()}}));
+    actions.append(el('button',{class:'ghost',text:'Rename',onclick:()=>{const n=(prompt('Rename sender profile',p.name)||'').trim().slice(0,80);if(!n)return;p.name=n;save();renderSenderProfiles()}}));
+    actions.append(el('button',{class:'ghost danger',text:'×',title:'Delete sender profile',onclick:()=>{if(!confirm('Delete saved sender profile?'))return;store.senderProfiles.splice(i,1);save();renderSenderProfiles()}}));
+    row.append(img,info,actions);list.append(row);
+  });
+  $('senderprofilesave').disabled=store.senderProfiles.some(p=>p.name===(store.name||'Discord')&&p.avatar===curAv());
+}
+function openSenderProfiles(){renderSenderProfiles();openM('mSenderProfiles')}
+$('curav').onclick=openSenderProfiles;
+$('senderprofilesave').onclick=()=>{const name=(store.name||'Discord').trim()||'Discord',avatar=curAv();store.senderProfiles=Array.isArray(store.senderProfiles)?store.senderProfiles:[];store.senderProfiles.push({id:profileId(),name,avatar});save();renderSenderProfiles()};
+$('senderprofileavatar').onclick=()=>{closeM('mSenderProfiles');$('avstat').textContent='';renderAvGrid();openM('mAvatar')};
+
 function addAvatar(){
   const u=$('avurl').value.trim(),st=$('avstat');
   if(!/^https?:\/\//i.test(u)){st.style.color='var(--red)';st.textContent='Enter an image URL starting with https://';return}

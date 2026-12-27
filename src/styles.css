@@ -410,3 +410,44 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #editbar{display:flex;justify-content:space-between;align-items:center;background:var(--side);padding:6px 10px;border-radius:6px;margin-bottom:6px;font-size:13px}#editbar[hidden]{display:none}
 #aabtn{display:none}
 @media(max-width:700px){#tbar{flex-wrap:nowrap}#tbar .fmt{display:none}#tbar.fm .fmt{display:block}#aabtn{display:block}}
+
+
+/* Mobile emoji picker: keyboard-replacement bottom sheet */
+@media(max-width:700px){
+  #picker{
+    position:fixed;
+    z-index:35;
+    left:0;
+    right:0;
+    bottom:calc(64px + env(safe-area-inset-bottom));
+    width:100%;
+    max-width:none;
+    height:52dvh;
+    min-height:260px;
+    max-height:calc(100dvh - 140px - env(safe-area-inset-top));
+    margin:0;
+    padding-bottom:env(safe-area-inset-bottom);
+    border:1px solid #3b3d44;
+    border-bottom:0;
+    border-radius:18px 18px 0 0;
+    background:var(--side);
+    box-shadow:0 -8px 28px rgba(0,0,0,.28);
+    overflow:hidden;
+    overscroll-behavior:contain;
+  }
+  #picker.full{height:86dvh;max-height:calc(100dvh - 80px - env(safe-area-inset-top))}
+  .pgrab{width:40px;height:5px;margin:10px auto 4px;touch-action:none}
+  .ptabs{touch-action:pan-y}
+  .ptop{touch-action:auto;gap:10px;padding:8px 12px}
+  .tonewrap{display:block}
+  .tonebtn{width:40px;height:40px;font-size:24px;background:var(--dark);border-radius:10px}
+  .tonepop{top:auto;bottom:46px;right:0}
+  .pbody{flex:1;min-height:0}
+  #grid{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #prail{scrollbar-width:none}
+  #prail button{flex:none}
+  .eg{grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:2px}
+  .eg img,.eg span{min-width:0;min-height:42px;touch-action:manipulation}
+  .eg span{font-size:29px}
+  .pfoot{display:none}
+}

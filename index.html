@@ -844,7 +844,7 @@ let restBlocked=false;
 if(Array.isArray(store.emojiCache))groups.push(...store.emojiCache);
 let pending=[],tab='uni',embedOn=false;
 const curWh=()=>store.webhooks[store.wh];
-const curAv=()=>store.avatars[store.av]||(curWh()&&curWh().whAvatar)||DEFAULT_AV;
+const curAv=()=>store.avatars[store.av]||DEFAULT_AV;
 const WH_RE=/^https:\/\/(\w+\.)?discord(app)?\.com\/api(\/v\d+)?\/webhooks\/\d+\/[\w-]+/;
 
 async function api(path,a){

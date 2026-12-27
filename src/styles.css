@@ -526,27 +526,3 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #senderprofilelist .profile-actions button{padding:6px 8px;font-size:11px}
 .userpanel .avbtn{object-fit:cover}
 
-
-/* Discord-style attachment tray */
-#files{display:block;padding:10px 12px 12px;border-bottom:1px solid var(--line)}
-.files-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;color:var(--text);font-size:12px;font-weight:700}
-.files-head small{color:var(--muted);font-size:11px;font-weight:600}
-.files-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
-.file-card{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #ffffff12;border-radius:10px;background:var(--side)}
-.file-media{height:92px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#1e1f22}
-.file-media img{display:block;width:100%;height:100%;object-fit:cover}
-.file-kind{display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:34px;padding:0 8px;border-radius:7px;background:#383a40;color:#c9cdfb;font-size:11px;font-weight:800;letter-spacing:.04em}
-.file-info{display:flex;flex-direction:column;gap:2px;min-width:0;padding:7px 30px 8px 9px}
-.file-name{overflow:hidden;color:var(--text);font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
-.file-info small{color:var(--muted);font-size:11px}
-.file-remove{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid #ffffff20;border-radius:50%;background:#1e1f22e8;color:#fff;font-size:19px;line-height:1}
-.file-remove:hover{background:var(--red);color:#fff}
-@media(max-width:700px){
-  #files{padding:10px 10px 12px}
-  .files-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .file-card{border-radius:12px}
-  .file-media{height:104px}
-  .file-info{padding:8px 32px 9px 9px}
-  .file-name{font-size:12px}
-  .file-remove{top:7px;right:7px;width:28px;height:28px}
-}

@@ -564,7 +564,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="row"><button class="ghost" id="expbtn">Export</button><button class="ghost" id="impbtn">Import</button><input type="file" id="impfile" accept=".json" hidden></div>
   <div class="status" id="impstat"></div>
   <label>WEBHOOKS</label>
-  <div class="hint">Tick webhooks to remove them, use the arrows to reorder, or press the pencil to rename.</div>
+  <div class="hint">Search saved webhooks by channel, server, name, or URL. Tick webhooks to remove them, use the arrows to reorder, or press the pencil to rename.</div>
+  <input type="text" id="whsearch" placeholder="Search saved webhooks" autocomplete="off">
   <div id="whlist"></div>
   <div class="acts"><button class="ghost danger" id="whrm" disabled>Remove selected</button><button class="ghost" data-close>Close</button></div>
 </div></div>
@@ -1083,7 +1084,11 @@ function moveWh(i,d){
 function renderWhList(){
   const box=$('whlist');box.innerHTML='';
   if(!store.webhooks.length){box.append(el('div',{class:'hint',style:'padding:12px',text:'No webhooks saved yet.'}))}
+  const q=$('whsearch').value.trim().toLowerCase();
+  let shown=0;
   store.webhooks.forEach((w,i)=>{
+    if(q&&!([chanLabel(w),guildLabel(w),w.whName||'',w.url].join(' ').toLowerCase().includes(q)))return;
+    shown++;
     if(editUrl===w.url){
       const ch=el('input',{type:'text',placeholder:w.channelName||w.whName||'Channel name'}),gd=el('input',{type:'text',placeholder:w.guildName||'Server name'});
       ch.value=w.chanCustom||'';gd.value=w.guildCustom||'';
@@ -1106,8 +1111,10 @@ function renderWhList(){
       el('button',{class:'ghost',text:'\u2193',title:'Move down',onclick:()=>moveWh(i,1)}),
       el('button',{class:'ghost',text:'\u270E',title:'Rename',onclick:()=>{editUrl=w.url;renderWhList()}})));
   });
+  if(store.webhooks.length&&!shown)box.append(el('div',{class:'hint',style:'padding:12px',text:'No webhooks match this search.'}));
   updRm();
 }
+$('whsearch').oninput=renderWhList;
 function updRm(){const b=$('whrm');clearTimeout(rmArm);b.dataset.arm='';b.textContent='Remove selected'+(whSel.size?' ('+whSel.size+')':'');b.disabled=!whSel.size}
 $('whrm').onclick=()=>{
   const b=$('whrm');

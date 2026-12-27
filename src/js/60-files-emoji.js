@@ -18,13 +18,51 @@ document.addEventListener('click',e=>{
   if(k){if(same)keepFocusEl(k);else k.blur()}
 });
 $('filein').onchange=e=>{addFiles(e.target.files);e.target.value=''};
-function addFiles(list){for(const f of list)pending.push(f);renderFiles()}
+function addFiles(list){
+  const incoming=[...list];
+  const room=Math.max(0,10-pending.length);
+  pending.push(...incoming.slice(0,room));
+  renderFiles();
+  if(incoming.length>room)setPreview({k:'t',text:'Discord allows up to 10 attachments per message.'});
+}
+const filePreviewUrls=new Map();
+function fileSize(bytes){
+  if(bytes<1024)return bytes+' B';
+  if(bytes<1024*1024)return (bytes/1024).toFixed(bytes<10*1024?1:0)+' KB';
+  return (bytes/1024/1024).toFixed(bytes<10*1024*1024?1:0)+' MB';
+}
+function fileKind(file){
+  if(file.type.startsWith('image/'))return 'IMAGE';
+  if(file.type.startsWith('video/'))return 'VIDEO';
+  if(file.type.startsWith('audio/'))return 'AUDIO';
+  const ext=(file.name.split('.').pop()||'FILE').slice(0,5).toUpperCase();
+  return ext==='FILE'?'FILE':ext;
+}
 function renderFiles(){
   const box=$('files');box.innerHTML='';
-  pending.forEach((f,i)=>{
-    const c=el('div',{class:'chip'});if(f.type.startsWith('image/'))c.append(el('img',{src:URL.createObjectURL(f),alt:''}));
-    c.append(el('div',{text:f.name}),el('button',{class:'x',text:'\u00d7',title:'Remove',onclick:()=>{pending.splice(i,1);renderFiles()}}));box.append(c);
-  });
+  for(const [file,url] of filePreviewUrls){
+    if(!pending.includes(file)){URL.revokeObjectURL(url);filePreviewUrls.delete(file)}
+  }
+  if(pending.length){
+    const head=el('div',{class:'files-head'},el('span',{text:'Attachments'}),el('small',{text:pending.length+' / 10'}));
+    const grid=el('div',{class:'files-grid'});
+    pending.forEach((f,i)=>{
+      const c=el('div',{class:'file-card'});
+      const media=el('div',{class:'file-media'});
+      if(f.type.startsWith('image/')){
+        let url=filePreviewUrls.get(f);
+        if(!url){url=URL.createObjectURL(f);filePreviewUrls.set(f,url)}
+        media.append(el('img',{src:url,alt:f.name}));
+      }else{
+        media.append(el('span',{class:'file-kind',text:fileKind(f)}));
+      }
+      const info=el('div',{class:'file-info'});
+      info.append(el('span',{class:'file-name',text:f.name,title:f.name}),el('small',{text:fileSize(f.size)}));
+      const remove=el('button',{class:'file-remove',type:'button',text:'×',title:'Remove '+f.name,'aria-label':'Remove '+f.name,onclick:()=>{pending.splice(i,1);renderFiles()}});
+      c.append(media,info,remove);grid.append(c);
+    });
+    box.append(head,grid);
+  }
   updatePreview();
 }
 const dz=$('mainpane');

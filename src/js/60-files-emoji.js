@@ -7,7 +7,17 @@ function closePops(keep){
   document.querySelectorAll('.etarget').forEach(x=>x.classList.remove('etarget'));
   if(!keep&&kbEl){kbEl.setAttribute('inputmode','text');kbEl=null}
 }
-$('plus').onclick=e=>{e.stopPropagation();const o=$('plusmenu').classList.contains('open');closePops();if(!o){$('plusmenu').classList.add('open');$('plusbackdrop').classList.add('open');$('plus').setAttribute('aria-expanded','true')}};
+$('plus').onclick=e=>{
+  e.stopPropagation();
+  const o=$('plusmenu').classList.contains('open');
+  closePops();
+  if(!o){
+    if(isTouch())hideKb(msg);
+    $('plusmenu').classList.add('open');
+    $('plusbackdrop').classList.add('open');
+    $('plus').setAttribute('aria-expanded','true');
+  }
+};
 $('plusclose').onclick=closePops;
 $('plusbackdrop').onclick=closePops;
 $('mfile').onclick=()=>{closePops();$('filein').click()};

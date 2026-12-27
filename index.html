@@ -457,6 +457,21 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   .eg span{font-size:29px}
   .pfoot{display:none}
 }
+
+/* Keep the composer attached to the top edge of the mobile emoji sheet. */
+@media(max-width:700px){
+  body:has(#picker.open) footer{
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:var(--picker-height,52dvh);
+    z-index:36;
+    width:100%;
+    padding:4px 8px 8px;
+    background:var(--bg);
+  }
+  #picker{bottom:0}
+}
 </style>
 </head>
 <body>
@@ -1996,7 +2011,7 @@ const pkPanelOpen=()=>!!document.querySelector('.xpanel.open,#embpanel.open');
 const pkVh=()=>document.documentElement.clientHeight||window.innerHeight;
 const pkMin=()=>Math.round(pkVh()*(pkPanelOpen()?.38:.52)),pkMax=()=>Math.round(pkVh()*.86);
 function pkApply(h,smooth){
-  const pk=$('picker');pk.style.transition=smooth?'height .26s cubic-bezier(.2,.8,.2,1)':'none';pk.style.height=h+'px';
+  const pk=$('picker');document.documentElement.style.setProperty('--picker-height',h+'px');pk.style.transition=smooth?'height .26s cubic-bezier(.2,.8,.2,1)':'none';pk.style.height=h+'px';
   if(smooth)setTimeout(()=>{pk.style.transition=''},300);
 }
 (function(){

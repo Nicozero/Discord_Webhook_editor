@@ -8,7 +8,9 @@ test('composer add menu opens and closes', async ({ page }) => {
   await page.locator('#plus').click();
   await expect(page.locator('#plusmenu')).toHaveClass(/open/);
   await expect(page.locator('#plusbackdrop')).toHaveClass(/open/);
-  await page.locator('#plusclose').click();
+  await expect(page.locator('#plusclose')).toHaveCount(0);
+  await expect(page.locator('#plusmenu .plushead strong')).toHaveText('Add to message');
+  await page.locator('#plusbackdrop').click({ position: { x: 10, y: 10 } });
   await expect(page.locator('#plusmenu')).not.toHaveClass(/open/);
 });
 

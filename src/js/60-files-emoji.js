@@ -18,7 +18,7 @@ $('plus').onclick=e=>{
     $('plus').setAttribute('aria-expanded','true');
   }
 };
-$('plusclose').onclick=closePops;
+
 $('plusbackdrop').onclick=closePops;
 $('mfile').onclick=()=>{closePops();$('filein').click()};
 document.addEventListener('click',e=>{

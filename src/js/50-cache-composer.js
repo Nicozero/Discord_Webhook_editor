@@ -212,7 +212,7 @@ function restoreEditorSnapshot(){
   stateToForm();renderEmbTabs();renderBtnRows();renderPollForm();optsToForm();formToOpts();
   editorSnapshot=null;
 }
-function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k];$(P.btn).textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
+function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k],title=$(P.btn).querySelector('b');if(title)title.textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
 const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
 function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
 function restoreEditorPanels(){

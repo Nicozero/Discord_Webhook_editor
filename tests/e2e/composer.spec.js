@@ -146,3 +146,36 @@ test('attachment chip × removes the active feature from the mobile editor', asy
   await expect(page.locator('#chips .chip2 button[title="Remove Poll"]')).toHaveCount(0);
   await expect(page.locator('#mobileEditor')).not.toHaveClass(/open/);
 });
+
+
+test('mobile editor Cancel discards a newly opened feature', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await expect(page.locator('#mobileEditor')).toHaveClass(/open/);
+  await expect(page.locator('#chips .chip2')).toHaveCount(1);
+  await page.locator('#mobileEditorBack').click();
+  await expect(page.locator('#mobileEditor')).not.toHaveClass(/open/);
+  await expect(page.locator('#chips .chip2')).toHaveCount(0);
+});
+
+test('mobile editor Cancel restores edits to an already active feature', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await page.locator('#p_q').fill('Keep this question');
+  await page.locator('#mobileEditorDone').click();
+  await expect(page.locator('#chips .chip2')).toHaveCount(1);
+
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await page.locator('#p_q').fill('Discard this edit');
+  await page.locator('#mobileEditorBack').click();
+
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await expect(page.locator('#p_q')).toHaveValue('Keep this question');
+  await page.locator('#mobileEditorDone').click();
+});

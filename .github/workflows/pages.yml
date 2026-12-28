@@ -2,11 +2,15 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main]
     paths:
       - "index.html"
       - "src/**"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["Validate"]
+    types: [completed]
+    branches: [beta]
   workflow_dispatch:
 
 permissions:

@@ -1814,7 +1814,19 @@ function buildQuery(m){
 const PANELS={emb:{el:'embpanel',btn:'membed',on:'Hide embed editor',off:'Add embed',edit:'Edit embeds'},btn:{el:'btnpanel',btn:'mbtns',on:'Hide buttons',off:'Add buttons',edit:'Edit buttons'},poll:{el:'pollpanel',btn:'mpoll',on:'Hide poll',off:'Create poll',edit:'Edit poll'},opt:{el:'optpanel',btn:'mopts',on:'Hide send options',off:'Send options',edit:'Send options'}};
 const markBar=()=>Object.keys(PANELS).forEach(k=>{const button=document.querySelector(`#tbar [data-go="${PANELS[k].btn}"]`);if(button)button.classList.toggle('on',openPanelKey===k||featOn(k))});
 let openPanelKey=null;
+let editorSnapshot=null;
 const featOn=k=>k==='emb'?embedOn:k==='btn'?btnOn:k==='poll'?pollOn:false;
+function captureEditorSnapshot(){
+  if(openPanelKey==='emb'&&embedOn)formToState();
+  if(openPanelKey==='opt')formToOpts();
+  return structuredClone({embedsState,embIdx,btnState,pollState,embedOn,btnOn,pollOn,opts});
+}
+function restoreEditorSnapshot(){
+  if(!editorSnapshot)return;
+  ({embedsState,embIdx,btnState,pollState,embedOn,btnOn,pollOn,opts}=structuredClone(editorSnapshot));
+  stateToForm();renderEmbTabs();renderBtnRows();renderPollForm();optsToForm();formToOpts();
+  editorSnapshot=null;
+}
 function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k];$(P.btn).textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
 const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
 function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
@@ -1831,6 +1843,7 @@ function restoreEditorPanels(){
   $('mobileEditor').classList.remove('open');$('mobileEditor').setAttribute('aria-hidden','true');
 }
 function showPanel(k){
+  if(isMobileEditor())editorSnapshot=captureEditorSnapshot();
   if(isMobileEditor()){
     Object.keys(PANELS).forEach(j=>{const panel=$(PANELS[j].el);panel.classList.remove('open');$('mobileEditorContent').append(panel)});
     $('mobileEditor').append($('picker'));
@@ -1844,8 +1857,13 @@ function showPanel(k){
   openPanelKey=k;labelPanels();renderChips();updatePreview();
   if(isMobileEditor())$('mobileEditorContent').scrollTop=0;
 }
-function hidePanels(){Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.remove('open'));restoreEditorPanels();openPanelKey=null;labelPanels();renderChips();updatePreview()}
-$('mobileEditorBack').onclick=hidePanels;$('mobileEditorDone').onclick=hidePanels;
+function hidePanels(cancel=false){
+  if(cancel)restoreEditorSnapshot();else editorSnapshot=null;
+  Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.remove('open'));
+  restoreEditorPanels();openPanelKey=null;labelPanels();renderChips();updatePreview();
+}
+$('mobileEditorBack').onclick=()=>hidePanels(true);
+$('mobileEditorDone').onclick=()=>hidePanels(false);
 function disableFeature(k){
   if(k==='emb'){embedsState=[newEmbed()];embIdx=0;stateToForm();embedOn=false}
   if(k==='btn'){btnState=[newBtn()];renderBtnRows();btnOn=false}
@@ -1853,7 +1871,7 @@ function disableFeature(k){
   if(openPanelKey===k){$(PANELS[k].el).classList.remove('open');restoreEditorPanels();openPanelKey=null}
   labelPanels();renderChips();updatePreview();
 }
-Object.keys(PANELS).forEach(k=>{$(PANELS[k].btn).onclick=()=>{closePops();openPanelKey===k?hidePanels():showPanel(k)}});
+Object.keys(PANELS).forEach(k=>{$(PANELS[k].btn).onclick=()=>{closePops();openPanelKey===k?hidePanels(false):showPanel(k)}});
 function resetCompose(){
   disableFeature('emb');disableFeature('btn');disableFeature('poll');hidePanels();
   opts.tts=opts.silent=opts.noemb=false;optsToForm();formToOpts();

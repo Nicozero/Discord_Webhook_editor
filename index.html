@@ -1761,10 +1761,21 @@ function formToOpts(){
 }
 function renderChips(){
   const box=$('chips');box.innerHTML='';
+  // Handle feature removal at the chips container so clicks remain reliable
+  // when the chips are re-rendered or the editor panels are moved on mobile.
+  if(!box.dataset.removeHandler){
+    box.addEventListener('click',e=>{
+      const remove=e.target.closest('[data-remove-feature]');
+      if(!remove||!box.contains(remove))return;
+      e.preventDefault();e.stopPropagation();
+      disableFeature(remove.getAttribute('data-remove-feature'));
+    },true);
+    box.dataset.removeHandler='1';
+  }
   // Keep active-feature chips visible even while their editor is open.
   const feat=(k,label)=>{if(featOn(k)){
     const edit=el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)});
-    const remove=el('button',{type:'button',text:'\u00d7',title:'Remove '+label,onclick:e=>{e.preventDefault();e.stopPropagation();disableFeature(k)}});
+    const remove=el('button',{type:'button',text:'\u00d7',title:'Remove '+label,'data-remove-feature':k});
     box.append(el('span',{class:'chip2 clk'},edit,remove));
   }};
   const ne=embedsState.map(embedFromState).filter(Boolean).length;

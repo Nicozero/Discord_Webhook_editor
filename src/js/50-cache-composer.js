@@ -197,7 +197,7 @@ function buildQuery(m){
 
 /* panels */
 const PANELS={emb:{el:'embpanel',btn:'membed',on:'Hide embed editor',off:'Add embed',edit:'Edit embeds'},btn:{el:'btnpanel',btn:'mbtns',on:'Hide buttons',off:'Add buttons',edit:'Edit buttons'},poll:{el:'pollpanel',btn:'mpoll',on:'Hide poll',off:'Create poll',edit:'Edit poll'},opt:{el:'optpanel',btn:'mopts',on:'Hide send options',off:'Send options',edit:'Send options'}};
-const markBar=()=>Object.keys(PANELS).forEach(k=>document.querySelector(`#tbar [data-go="${PANELS[k].btn}"]`).classList.toggle('on',openPanelKey===k||featOn(k)));
+const markBar=()=>Object.keys(PANELS).forEach(k=>{const button=document.querySelector(`#tbar [data-go="${PANELS[k].btn}"]`);if(button)button.classList.toggle('on',openPanelKey===k||featOn(k))});
 let openPanelKey=null;
 let editorSnapshot=null;
 const featOn=k=>k==='emb'?embedOn:k==='btn'?btnOn:k==='poll'?pollOn:false;

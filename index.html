@@ -2324,7 +2324,6 @@ async function send(){
   const {row,col,body}=buildMsg(m,{ts,cont:g.cont});
   if(!w){addActivity('Not sent','No webhook selected. Add a webhook before sending.','bad');col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
   const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
-  msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
   const fail=(text,diagnostic='')=>{
     addActivity('Send failed',diagnostic||text,'bad');
@@ -2354,14 +2353,22 @@ async function send(){
     else{let raw='',t='';try{raw=await res.text();const j=JSON.parse(raw);t=j.message||JSON.stringify(j.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail)}
   }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail)}
   }
-  await post();
+  // Dispatch the webhook request before touching the composer. This ordering
+  // is intentional: a UI reset must never delay or prevent the network send.
+  const sending=post();
+  try{
+    msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
+  }catch(uiError){
+    console.error('Composer reset after send failed:',uiError);
+  }
+  await sending;
 }
 
 /* ---------- webhook tools and raw payload ---------- */
 const whIdOf=u=>{const m=/webhooks\/(\d+)\//.exec(u||'');return m?m[1]:''};
 async function fetchDiscord(url,options={},maxRetries=3){
   for(let attempt=0;attempt<=maxRetries;attempt++){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
     let response;
     try{response=await fetch(url,{...options,signal:controller.signal})}
     catch(e){

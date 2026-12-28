@@ -81,6 +81,38 @@ test('formatting controls appear for a selected message range and apply markdown
   await expect(message).toContainText('**format**');
 });
 
+test('mobile poll answer emoji picker is visible and inserts into the selected answer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  const slot = page.locator('#p_ans .eslotbtn').first();
+  await slot.click();
+  await expect(page.locator('#picker')).toHaveClass(/open/);
+  await expect(page.locator('#picker')).toBeVisible();
+  const emoji = page.locator('#grid .eg > *').first();
+  await expect(emoji).toBeVisible();
+  await emoji.click();
+  await expect(page.locator('#picker')).not.toHaveClass(/open/);
+  await expect(slot.locator('span, img')).toHaveCount(1);
+});
+
+test('mobile link button emoji picker is visible and inserts into the selected button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator('#plus').click();
+  await page.locator('#mbtns').click();
+  const slot = page.locator('#btnrows .eslotbtn').first();
+  await slot.click();
+  await expect(page.locator('#picker')).toHaveClass(/open/);
+  await expect(page.locator('#picker')).toBeVisible();
+  const emoji = page.locator('#grid .eg > *').first();
+  await expect(emoji).toBeVisible();
+  await emoji.click();
+  await expect(page.locator('#picker')).not.toHaveClass(/open/);
+  await expect(slot.locator('span, img')).toHaveCount(1);
+});
+
 test('mobile viewport keeps composer and plus menu usable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();

@@ -1726,7 +1726,7 @@ function formToOpts(){
 }
 function renderChips(){
   const box=$('chips');box.innerHTML='';
-  const feat=(k,label)=>{if(featOn(k)&&openPanelKey!==k)box.append(el('span',{class:'chip2 clk'},el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)}),el('button',{text:'\u00d7',title:'Remove',onclick:()=>disableFeature(k)})))};
+  const feat=(k,label)=>{if(featOn(k))box.append(el('span',{class:'chip2 clk'},el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)}),el('button',{text:'\u00d7',title:'Remove',onclick:()=>disableFeature(k)})))};
   const ne=embedsState.map(embedFromState).filter(Boolean).length;
   feat('emb','Embed'+(ne>1?' \u00d7'+ne:''));feat('btn','Buttons');feat('poll','Poll');
   const add=(t,clear)=>box.append(el('span',{class:'chip2'},t,el('button',{text:'\u00d7',title:'Remove',onclick:()=>{clear();optsToForm();formToOpts()}})));

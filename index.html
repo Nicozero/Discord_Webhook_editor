@@ -516,9 +516,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 }
 @media(prefers-reduced-motion:reduce){#plusmenu,#plusbackdrop{animation:none!important;transition:none!important}}
 
-.format-tools{display:flex;gap:8px;padding:8px 8px 10px 58px}
+.format-tools{display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:6px 8px 0}
 .format-tools[hidden]{display:none}
-.format-tools .fmt{min-width:42px;height:38px;border-radius:8px;background:#3a3c43;color:var(--text);font-size:14px}
+.format-tools .fmt{min-width:38px;height:34px;border-radius:7px;background:#3a3c43;color:var(--text);font-size:14px}
 .format-tools .fmt:hover{background:var(--blurple);color:#fff}
 .formatico{font-weight:800;font-size:17px}
 
@@ -666,12 +666,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
         <button class="plusitem" id="mbtns" role="menuitem"><span class="plusico buttonico">▣</span><span><b>Buttons</b><small>Add link buttons to your message</small></span></button>
         <button class="plusitem" id="mpoll" role="menuitem"><span class="plusico pollico">☷</span><span><b>Poll</b><small>Ask a question with answers</small></span></button>
         <button class="plusitem" id="mopts" role="menuitem"><span class="plusico optsico">⚙</span><span><b>Options</b><small>Configure delivery and mentions</small></span></button>
-        <button class="plusitem" id="aabtn" role="menuitem" aria-expanded="false"><span class="plusico formatico">Aa</span><span><b>Formatting</b><small>Bold, italic, spoiler and code</small></span></button>
-        </div><div class="format-tools" id="formattools" hidden><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
+        
+        </div>
       </div>
 
       <div class="box">
         <div id="files"></div>
+        <div class="format-tools" id="formattools" hidden><button type="button" class="fmt" data-md="**" title="Bold"><b>B</b></button><button type="button" class="fmt" data-md="*" title="Italic"><i>I</i></button><button type="button" class="fmt" data-md="||" title="Spoiler">||</button><button type="button" class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
         <div class="bar" id="bar">
           <button class="ibtn" id="plus" title="Attach or add embed" data-ic="addc"></button>
           <input type="file" id="filein" multiple hidden>
@@ -1690,7 +1691,7 @@ function makeEmojiSlot(get,set){
     if(!v){btn.innerHTML=SV.mood;return}
     const e=parseEmoji(v);btn.append(e.id?emojiImg(e.name,e.id,!!e.animated,emojiCodeOf(e),false):el('span',{text:e.name}));
   };
-  btn.onclick=e=>{e.stopPropagation();emojiTarget={apply:v=>{set(v);paint();updatePreview()}};togglePicker(true)};
+  btn.onclick=e=>{e.preventDefault();e.stopPropagation();emojiTarget={apply:v=>{set(v);paint();updatePreview()}};togglePicker(true)};
   clr.onclick=e=>{e.stopPropagation();set('');paint();updatePreview()};
   paint();wrap.append(btn,clr);return wrap;
 }
@@ -1858,7 +1859,7 @@ function renderFiles(){
   const box=$('files');box.innerHTML='';
   pending.forEach((f,i)=>{
     const c=el('div',{class:'chip'});if(f.type.startsWith('image/'))c.append(el('img',{src:URL.createObjectURL(f),alt:''}));
-    c.append(el('div',{text:f.name}),el('button',{class:'x',text:'\u00d7',title:'Remove',onclick:()=>{pending.splice(i,1);renderFiles()}}));box.append(c);
+    c.append(el('div',{text:f.name}),el('button',{type:'button',class:'x',text:'\u00d7',title:'Remove',onclick:e=>{e.stopPropagation();const at=pending.indexOf(f);if(at!==-1)pending.splice(at,1);renderFiles()}}));box.append(c);
   });
   updatePreview();
 }
@@ -1953,7 +1954,7 @@ function insertIntoField(f,t){
   if(!isTouch()){try{f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}catch(_){}}
 }
 function insertText(t){
-  if(emojiTarget&&emojiTarget.apply){emojiTarget.apply(t.trim());emojiTarget=null;closePops();return}
+  if(emojiTarget&&emojiTarget.apply){const target=emojiTarget;emojiTarget=null;target.apply(t.trim());closePops();return}
   if(emojiTarget&&emojiTarget.isConnected){insertIntoField(emojiTarget,t);return}
   const frag=fragFromText(t),last=frag.lastChild;if(!last)return;
   const sel=getSelection(),touch=isTouch();let r,fromSel=false;
@@ -2447,9 +2448,19 @@ renderAll();renderPicker();grow();updatePreview();
 const wide=matchMedia('(min-width:1100px)');
 const dock=()=>['embpanel','btnpanel','pollpanel','optpanel'].forEach(id=>wide.matches?$('side').append($(id)):document.querySelector('footer').insertBefore($(id),$('chips')));
 wide.addEventListener('change',dock);dock();
+function syncFormatTools(){
+  const sel=getSelection();
+  const selected=!!(sel&&sel.rangeCount&&!sel.isCollapsed&&msg.contains(sel.anchorNode)&&msg.contains(sel.focusNode));
+  $('formattools').hidden=!selected;
+}
+document.addEventListener('selectionchange',syncFormatTools);
+msg.addEventListener('keyup',syncFormatTools);
+msg.addEventListener('mouseup',syncFormatTools);
 document.querySelectorAll('#formattools [data-md]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=e=>{e.stopPropagation();
-  const sel=getSelection(),t=sel.rangeCount&&msg.contains(sel.anchorNode)?serializeNode(sel.getRangeAt(0).cloneContents()):'';
-  emojiTarget=null;insertText(b.dataset.md+(t||'text')+b.dataset.md)}});
+  const sel=getSelection(),r=sel&&sel.rangeCount&&msg.contains(sel.anchorNode)?sel.getRangeAt(0):null;
+  if(!r||r.collapsed)return;
+  const t=serializeNode(r.cloneContents());emojiTarget=null;insertText(b.dataset.md+t+b.dataset.md);syncFormatTools();
+}});
 function loadTpl(t){
   ({embedsState,btnState,pollState,embedOn,btnOn,pollOn}=structuredClone(t.data));embIdx=0;
   msg.innerHTML='';msg.append(fragFromText(t.text));lastRange=null;
@@ -2466,7 +2477,7 @@ function openTpl(){
 }
 $('tplbtn').onclick=e=>{e.stopPropagation();openTpl()};
 $('editcancel').onclick=stopEdit;
-$('aabtn').onclick=e=>{e.stopPropagation();const open=$('formattools').hidden;$('formattools').hidden=!open;$('aabtn').setAttribute('aria-expanded',String(open))};
+
 const purge=()=>{msgDB=msgDB.filter(r=>store.webhooks.some(w=>w.url===r.url));saveMsgs()};
 document.querySelectorAll('#tbar [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();$(b.dataset.go).click()});
 $('expbtn').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,webhooks:store.webhooks,avatars:store.avatars,templates:store.templates||[]})],{type:'application/json'})),download:'webhook-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};

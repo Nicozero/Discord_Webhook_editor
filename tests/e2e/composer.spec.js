@@ -179,3 +179,19 @@ test('mobile editor Cancel restores edits to an already active feature', async (
   await expect(page.locator('#p_q')).toHaveValue('Keep this question');
   await page.locator('#mobileEditorDone').click();
 });
+
+
+test('attachment menu keeps icons and descriptions after opening an editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('#plus').click();
+  const item = page.locator('#plusmenu #mbtns');
+  await expect(item.locator('.plusico')).toBeVisible();
+  await expect(item.locator('small')).toHaveText('Add link buttons to your message');
+
+  await item.click();
+  await page.locator('#plus').click();
+
+  await expect(item.locator('.plusico')).toBeVisible();
+  await expect(item.locator('b')).toHaveText('Hide buttons');
+  await expect(item.locator('small')).toHaveText('Add link buttons to your message');
+});

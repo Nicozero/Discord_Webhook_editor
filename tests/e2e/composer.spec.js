@@ -134,16 +134,15 @@ test('attachment chip × removes the active feature on desktop', async ({ page }
   await expect(page.locator('#btnpanel')).not.toBeVisible();
 });
 
-test('attachment chip × removes the active feature from the mobile editor', async ({ page }) => {
+test('mobile editor remove control removes the active poll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.locator('#plus').click();
   await page.locator('#mpoll').click();
   await expect(page.locator('#mobileEditor')).toHaveClass(/open/);
-  const remove = page.locator('#chips .chip2 button[title="Remove Poll"]');
-  await expect(remove).toBeVisible();
-  await remove.click();
-  await expect(page.locator('#chips .chip2 button[title="Remove Poll"]')).toHaveCount(0);
+  await expect(page.locator('#rmpoll')).toBeVisible();
+  await page.locator('#rmpoll').click();
+  await expect(page.locator('#chips .chip2')).toHaveCount(0);
   await expect(page.locator('#mobileEditor')).not.toHaveClass(/open/);
 });
 

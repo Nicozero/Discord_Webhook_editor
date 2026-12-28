@@ -192,6 +192,6 @@ test('attachment menu keeps its icons and descriptions after opening an editor',
   await page.locator('#plus').click();
 
   await expect(item.locator('.plusico')).toBeVisible();
-  await expect(item.locator('b')).toHaveText('Edit buttons');
+  await expect(item.locator('b')).toHaveText('Hide buttons');
   await expect(item.locator('small')).toHaveText('Add link buttons to your message');
 });

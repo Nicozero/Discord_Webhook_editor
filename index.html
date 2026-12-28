@@ -2308,9 +2308,11 @@ function problem(){
 }
 async function send(){
   const w=curWh(),m=currentMsg();
+  const hasContent=!!(m.content||m.files.length||m.embeds.length||m.poll||m.components.length);
+  if(!hasContent)return;
+  addActivity('Send requested',w?(w.whName||'Selected webhook')+' · preparing request':'No webhook selected','pending');
   const bad=problem();
-  if(bad){const c=$('count');c.hidden=false;c.classList.add('over');c.textContent=bad;return}
-  if(!m.content&&!m.files.length&&!m.embeds.length&&!m.poll&&!m.components.length)return;
+  if(bad){addActivity('Send blocked',bad,'bad');const c=$('count');c.hidden=false;c.classList.add('over');c.textContent=bad;return}
   if([...m.content].length>2000){updatePreview();return}
   if(editing){saveEdit(m);return}
   acClose();
@@ -2339,6 +2341,7 @@ async function send(){
   };
   async function post(){
   try{
+    addActivity('Request in progress','Waiting for Discord response. The webhook URL and token are not recorded.','pending');
     const res=await fetchDiscord(w.url+query,{method:'POST',body:fd});
     row.classList.remove('sending');
     if(res.ok){addActivity('Message sent',`${w.whName||'Selected webhook'} · HTTP ${res.status}`,'ok');unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
@@ -2358,7 +2361,7 @@ async function send(){
 const whIdOf=u=>{const m=/webhooks\/(\d+)\//.exec(u||'');return m?m[1]:''};
 async function fetchDiscord(url,options={},maxRetries=3){
   for(let attempt=0;attempt<=maxRetries;attempt++){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
     let response;
     try{response=await fetch(url,{...options,signal:controller.signal})}
     catch(e){

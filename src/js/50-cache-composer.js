@@ -197,7 +197,7 @@ function buildQuery(m){
 
 /* panels */
 const PANELS={emb:{el:'embpanel',btn:'membed',on:'Hide embed editor',off:'Add embed',edit:'Edit embeds'},btn:{el:'btnpanel',btn:'mbtns',on:'Hide buttons',off:'Add buttons',edit:'Edit buttons'},poll:{el:'pollpanel',btn:'mpoll',on:'Hide poll',off:'Create poll',edit:'Edit poll'},opt:{el:'optpanel',btn:'mopts',on:'Hide send options',off:'Send options',edit:'Send options'}};
-const markBar=()=>Object.keys(PANELS).forEach(k=>document.querySelector(`#tbar [data-go="${PANELS[k].btn}"]`).classList.toggle('on',openPanelKey===k||featOn(k)));
+const markBar=()=>Object.keys(PANELS).forEach(k=>{const button=document.querySelector(`#tbar [data-go="${PANELS[k].btn}"]`);if(button)button.classList.toggle('on',openPanelKey===k||featOn(k))});
 let openPanelKey=null;
 let editorSnapshot=null;
 const featOn=k=>k==='emb'?embedOn:k==='btn'?btnOn:k==='poll'?pollOn:false;
@@ -212,7 +212,7 @@ function restoreEditorSnapshot(){
   stateToForm();renderEmbTabs();renderBtnRows();renderPollForm();optsToForm();formToOpts();
   editorSnapshot=null;
 }
-function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k];$(P.btn).textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
+function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k],title=$(P.btn).querySelector('b');if(title)title.textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
 const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
 function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
 function restoreEditorPanels(){

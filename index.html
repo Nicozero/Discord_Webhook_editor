@@ -61,7 +61,7 @@ input.nameinput:hover,input.nameinput:focus{background:var(--dark)}
 /* chat */
 main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative;background:var(--bg)}
 header{height:48px;display:flex;align-items:center;padding:0 16px;gap:8px;flex:none;position:relative;z-index:3;box-shadow:0 1px 0 rgba(4,4,5,.2),0 1.5px 0 rgba(6,6,7,.05),0 2px 0 rgba(4,4,5,.05)}
-header .hash{display:inline-flex;color:#80848e}header .hash svg{width:24px;height:24px}
+#logbtn{margin-left:auto;flex:none;min-width:42px;font-size:12px;font-weight:700}#activityPanel{position:fixed;z-index:30;top:56px;right:12px;width:min(420px,calc(100vw - 24px));max-height:min(72vh,640px);background:var(--side);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0008;display:none;flex-direction:column;overflow:hidden}#activityPanel.open{display:flex}#activityPanel .activity-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);color:var(--head);font-weight:700}#activityItems{overflow:auto;padding:6px 0}.activity-item{display:flex;gap:9px;padding:10px 12px;border-bottom:1px solid #ffffff0a;font-size:12px}.activity-item:last-child{border:0}.activity-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);margin-top:4px;flex:none}.activity-item.ok .activity-dot{background:var(--green)}.activity-item.bad .activity-dot{background:var(--red)}.activity-copy{min-width:0;flex:1;overflow-wrap:anywhere}.activity-copy b{display:block;color:var(--head);font-weight:650}.activity-copy small{display:block;color:var(--muted);margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}.activity-time{color:var(--muted);font-size:10px;white-space:nowrap}#activityItems:empty:after{content:"No send activity yet.";display:block;padding:22px;text-align:center;color:var(--muted);font-size:13px}@media(max-width:600px){#activityPanel{top:54px;right:8px;width:calc(100vw - 16px);max-height:65vh}}header .hash{display:inline-flex;color:#80848e}header .hash svg{width:24px;height:24px}
 header b{color:var(--head);font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vsep{width:1px;height:24px;background:var(--line);margin:0 8px;flex:none}
 .topic{color:var(--icon);font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -592,6 +592,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
       <div class="hrow"><span class="hash" data-ic="hash"></span><b id="chan">No webhook</b><span class="chev" data-ic="right"></span></div>
       <span class="vsep"></span><span class="topic" id="sub"></span>
     </div>
+    <button class="ibtn" id="logbtn" title="Send diagnostics" aria-label="Send diagnostics">LOG</button>
     <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
   </header>
 
@@ -699,6 +700,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 <div class="ov" id="mSenderProfiles"><div class="dlg"><h2>Sender profiles</h2><div class="hint">Save combinations of display name and avatar, then switch between them instantly. These are separate from workspace profiles.</div><div id="senderprofilelist"></div><div class="acts"><button class="ghost" id="senderprofilesave">Save current identity</button><button class="ghost" id="senderprofileavatar">Manage avatars</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
 <div class="ov" id="mProfiles"><div class="dlg"><h2>Profiles</h2><div class="hint">Each profile has its own saved webhook list, selected webhook, avatar and sender name. Discord tokens stay in tab memory and are not saved in profiles.</div><div id="profilelist"></div><div class="acts"><button class="ghost" id="profilecreate">New profile</button><button class="ghost" id="profilerename">Rename current</button><button class="ghost danger" id="profiledelete">Delete current</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
+<section id="activityPanel" aria-label="Send diagnostics"><div class="activity-head"><span>Send diagnostics</span><button class="ghost" id="activityClear">Clear</button></div><div id="activityItems"></div></section>
 <div class="ov" id="mSettings"><div class="dlg">
   <h2>Settings</h2>
   <label>EMOJI</label>
@@ -1267,6 +1269,28 @@ $('srvrm').onclick=()=>{
 };
 const openSettings=()=>{renderSrvManage();$('uisize').value=store.ui||100;$('uival').textContent=(store.ui||100)+'%';$('ttlsel').value=String(store.ttl===undefined?-1:store.ttl);toggleNav(false);$('animtoggle').checked=!!store.anim;editUrl=null;whSel.clear();renderWhList();openM('mSettings')};
 $('setbtn').onclick=openSettings;$('setbtn2').onclick=openSettings;
+const activityEntries=[];
+try{const saved=JSON.parse(localStorage.getItem('whsender_send_diagnostics')||'[]');if(Array.isArray(saved))activityEntries.push(...saved.slice(0,60))}catch(e){}
+function addActivity(title,detail='',kind=''){
+  activityEntries.unshift({title,detail:String(detail||'').slice(0,1800),kind,time:Date.now()});
+  activityEntries.splice(60);
+  try{localStorage.setItem('whsender_send_diagnostics',JSON.stringify(activityEntries))}catch(e){}
+  renderActivity();
+}
+function renderActivity(){
+  const box=$('activityItems');if(!box)return;box.replaceChildren();
+  activityEntries.forEach(a=>{
+    const row=el('div',{class:'activity-item '+(a.kind||'')},
+      el('span',{class:'activity-dot'}),
+      el('div',{class:'activity-copy'},el('b',{text:a.title}),el('small',{text:a.detail})),
+      el('span',{class:'activity-time',text:new Date(a.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}));
+    box.append(row);
+  });
+}
+$('logbtn').onclick=e=>{e.stopPropagation();$('activityPanel').classList.toggle('open');renderActivity()};
+$('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem('whsender_send_diagnostics')}catch(e){}renderActivity()};
+document.addEventListener('pointerdown',e=>{const panel=$('activityPanel'),button=$('logbtn');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!button.contains(e.target))panel.classList.remove('open')});
+
 $('animtoggle').onchange=e=>{store.anim=e.target.checked;save();renderPicker()};
 $('tokbtn').addEventListener('click',()=>closeM('mSettings'));
 function moveWh(i,d){
@@ -2296,11 +2320,12 @@ async function send(){
   if(g.newDay)$('log').append(dividerEl(ts));
   lastMeta={key:keyOfMsg(m),ts};
   const {row,col,body}=buildMsg(m,{ts,cont:g.cont});
-  if(!w){col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
+  if(!w){addActivity('Not sent','No webhook selected. Add a webhook before sending.','bad');col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
   const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
   msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
-  const fail=text=>{
+  const fail=(text,diagnostic='')=>{
+    addActivity('Send failed',diagnostic||text,'bad');
     st.className='st err';st.textContent=text;
     const retry=el('button',{text:'Retry',onclick:()=>{acts.remove();st.remove();row.classList.add('sending');post()}});
     const edit=el('button',{class:'ghost',text:'Edit',onclick:()=>{
@@ -2316,15 +2341,15 @@ async function send(){
   try{
     const res=await fetchDiscord(w.url+query,{method:'POST',body:fd});
     row.classList.remove('sending');
-    if(res.ok){unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
+    if(res.ok){addActivity('Message sent',`${w.whName||'Selected webhook'} · HTTP ${res.status}`,'ok');unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
       const thread=(j.channel_id&&w.channelId&&j.channel_id!==w.channelId)?j.channel_id:tid;
       const keep=ttlMs()>0,rec={id:j.id,url:w.url,name:m.name,avatar:m.avatar,content:m.content,ts,embeds:m.embeds,components:m.components,poll:m.poll,thread,atts:(j.attachments||[]).map(a=>({url:a.url,name:a.filename,type:a.content_type||'',size:a.size})),exp:Date.now()+ttlMs()};
       if(keep){msgDB.push(rec);if(msgDB.length>300)msgDB.splice(0,msgDB.length-300);saveMsgs();row.dataset.exp=rec.exp}
       addTools(row,body,j.id,w.url,m.content,keep?rec:null,thread);
       if(usedName&&thread){opts.tid=thread;opts.tname='';opts.tags='';optsToForm();formToOpts()}
     }}
-    else{let t='';try{t=(await res.json()).message}catch(e){}fail('Failed ('+res.status+') '+(t||''))}
-  }catch(e){row.classList.remove('sending');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.')}
+    else{let raw='',t='';try{raw=await res.text();const j=JSON.parse(raw);t=j.message||JSON.stringify(j.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail)}
+  }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail)}
   }
   await post();
 }

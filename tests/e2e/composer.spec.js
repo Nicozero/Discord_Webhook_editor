@@ -16,10 +16,12 @@ test('embed editor controls add and remove fields', async ({ page }) => {
   await page.locator('#plus').click();
   await page.locator('#membed').click();
   await expect(page.locator('#embpanel')).toBeVisible();
+  const fields = page.locator('#fields .frow');
+  const initialCount = await fields.count();
   await page.locator('#addfield').click();
-  await expect(page.locator('#fields .frow')).toHaveCount(1);
-  await page.locator('#fields .frow button[title="Remove field"]').click();
-  await expect(page.locator('#fields .frow')).toHaveCount(0);
+  await expect(fields).toHaveCount(initialCount + 1);
+  await page.locator('#fields .frow button[title="Remove field"]').last().click();
+  await expect(fields).toHaveCount(initialCount);
 });
 
 test('link button editor adds and removes rows', async ({ page }) => {

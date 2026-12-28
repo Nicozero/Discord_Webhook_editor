@@ -547,6 +547,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #mobileEditor{display:none}
 @media(max-width:700px){
  #mobileEditor.open{display:flex;position:fixed;inset:0 0 auto;z-index:60;height:var(--vh,100dvh);flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ #mobileEditor #picker{z-index:70}
  .mobile-editor-head{height:54px;min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
  .mobile-editor-head strong{font-size:16px;color:var(--head)}.mobile-editor-head button{background:none;color:var(--link);padding:8px 4px;font-size:15px}.mobile-editor-head #mobileEditorDone{font-weight:700}
  #mobileEditorContent{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 28px}
@@ -1801,13 +1802,22 @@ const featOn=k=>k==='emb'?embedOn:k==='btn'?btnOn:k==='poll'?pollOn:false;
 function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k];$(P.btn).textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
 const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
 function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
+const pickerHome=$('picker').parentElement;
+const pickerHomeNext=$('picker').nextSibling;
 function restoreEditorPanels(){
   Object.keys(PANELS).forEach(k=>{const panel=$(PANELS[k].el);if(panel.parentElement===$('mobileEditorContent'))document.querySelector('footer').insertBefore(panel,$('chips'));});
+  // The picker must leave the mobile editor's stacking context before that
+  // full-screen layer closes, otherwise its visible area still cannot receive taps.
+  if($('picker').parentElement===$('mobileEditor')){
+    if(pickerHomeNext&&pickerHomeNext.parentElement===pickerHome)pickerHome.insertBefore($('picker'),pickerHomeNext);
+    else pickerHome.append($('picker'));
+  }
   $('mobileEditor').classList.remove('open');$('mobileEditor').setAttribute('aria-hidden','true');
 }
 function showPanel(k){
   if(isMobileEditor()){
     Object.keys(PANELS).forEach(j=>{const panel=$(PANELS[j].el);panel.classList.remove('open');$('mobileEditorContent').append(panel)});
+    $('mobileEditor').append($('picker'));
     $('mobileEditorTitle').textContent=MOBILE_EDITOR_TITLES[k];$('mobileEditor').classList.add('open');$('mobileEditor').setAttribute('aria-hidden','false');
   } else restoreEditorPanels();
   Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.toggle('open',j===k));

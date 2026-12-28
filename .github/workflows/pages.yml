@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
     paths:
       - "index.html"
       - ".github/workflows/pages.yml"
@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -24,16 +24,28 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out stable site
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - name: Check out beta site
+        uses: actions/checkout@v4
+        with:
+          ref: beta
+          path: site/beta
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
+
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4

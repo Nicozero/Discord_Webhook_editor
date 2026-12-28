@@ -102,7 +102,15 @@ function makeEmojiSlot(get,set){
     if(!v){btn.innerHTML=SV.mood;return}
     const e=parseEmoji(v);btn.append(e.id?emojiImg(e.name,e.id,!!e.animated,emojiCodeOf(e),false):el('span',{text:e.name}));
   };
-  btn.onclick=e=>{e.stopPropagation();emojiTarget={apply:v=>{set(v);paint();updatePreview()}};togglePicker(true)};
+  btn.onclick=e=>{
+    e.preventDefault();e.stopPropagation();
+    const slotTarget={apply:v=>{set(v);paint();updatePreview()}};
+    // Register the destination before opening the picker: opening it can move focus
+    // and run close/focus handlers synchronously.
+    emojiTarget=slotTarget;
+    pickerSlotTarget=slotTarget;
+    togglePicker(true);
+  };
   clr.onclick=e=>{e.stopPropagation();set('');paint();updatePreview()};
   paint();wrap.append(btn,clr);return wrap;
 }
@@ -162,7 +170,23 @@ function formToOpts(){
 }
 function renderChips(){
   const box=$('chips');box.innerHTML='';
-  const feat=(k,label)=>{if(featOn(k)&&openPanelKey!==k)box.append(el('span',{class:'chip2 clk'},el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)}),el('button',{text:'\u00d7',title:'Remove',onclick:()=>disableFeature(k)})))};
+  // Handle feature removal at the chips container so clicks remain reliable
+  // when the chips are re-rendered or the editor panels are moved on mobile.
+  if(!box.dataset.removeHandler){
+    box.addEventListener('click',e=>{
+      const remove=e.target.closest('[data-remove-feature]');
+      if(!remove||!box.contains(remove))return;
+      e.preventDefault();e.stopPropagation();
+      disableFeature(remove.getAttribute('data-remove-feature'));
+    },true);
+    box.dataset.removeHandler='1';
+  }
+  // Keep active-feature chips visible even while their editor is open.
+  const feat=(k,label)=>{if(featOn(k)){
+    const edit=el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)});
+    const remove=el('button',{type:'button',text:'\u00d7',title:'Remove '+label,'data-remove-feature':k});
+    box.append(el('span',{class:'chip2 clk'},edit,remove));
+  }};
   const ne=embedsState.map(embedFromState).filter(Boolean).length;
   feat('emb','Embed'+(ne>1?' \u00d7'+ne:''));feat('btn','Buttons');feat('poll','Poll');
   const add=(t,clear)=>box.append(el('span',{class:'chip2'},t,el('button',{text:'\u00d7',title:'Remove',onclick:()=>{clear();optsToForm();formToOpts()}})));
@@ -215,14 +239,23 @@ function restoreEditorSnapshot(){
 function labelPanels(){markBar();Object.keys(PANELS).forEach(k=>{const P=PANELS[k],title=$(P.btn).querySelector('b');if(title)title.textContent=openPanelKey===k?P.on:(featOn(k)?P.edit:P.off)})}
 const MOBILE_EDITOR_TITLES={emb:'Create embed',btn:'Link buttons',poll:'Create poll',opt:'Message options'};
 function isMobileEditor(){return window.matchMedia('(max-width:700px)').matches}
+const pickerHome=$('picker').parentElement;
+const pickerHomeNext=$('picker').nextSibling;
 function restoreEditorPanels(){
   Object.keys(PANELS).forEach(k=>{const panel=$(PANELS[k].el);if(panel.parentElement===$('mobileEditorContent'))document.querySelector('footer').insertBefore(panel,$('chips'));});
+  // The picker must leave the mobile editor's stacking context before that
+  // full-screen layer closes, otherwise its visible area still cannot receive taps.
+  if($('picker').parentElement===$('mobileEditor')){
+    if(pickerHomeNext&&pickerHomeNext.parentElement===pickerHome)pickerHome.insertBefore($('picker'),pickerHomeNext);
+    else pickerHome.append($('picker'));
+  }
   $('mobileEditor').classList.remove('open');$('mobileEditor').setAttribute('aria-hidden','true');
 }
 function showPanel(k){
   if(isMobileEditor())editorSnapshot=captureEditorSnapshot();
   if(isMobileEditor()){
     Object.keys(PANELS).forEach(j=>{const panel=$(PANELS[j].el);panel.classList.remove('open');$('mobileEditorContent').append(panel)});
+    $('mobileEditor').append($('picker'));
     $('mobileEditorTitle').textContent=MOBILE_EDITOR_TITLES[k];$('mobileEditor').classList.add('open');$('mobileEditor').setAttribute('aria-hidden','false');
   } else restoreEditorPanels();
   Object.keys(PANELS).forEach(j=>$(PANELS[j].el).classList.toggle('open',j===k));

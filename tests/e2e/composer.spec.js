@@ -1,0 +1,89 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+});
+
+test('composer add menu opens and closes', async ({ page }) => {
+  await page.locator('#plus').click();
+  await expect(page.locator('#plusmenu')).toHaveClass(/open/);
+  await expect(page.locator('#plusbackdrop')).toHaveClass(/open/);
+  await page.locator('#plusclose').click();
+  await expect(page.locator('#plusmenu')).not.toHaveClass(/open/);
+});
+
+test('embed editor controls add and remove fields', async ({ page }) => {
+  await page.locator('#plus').click();
+  await page.locator('#membed').click();
+  await expect(page.locator('#embpanel')).toBeVisible();
+  await page.locator('#addfield').click();
+  await expect(page.locator('#fields .frow')).toHaveCount(1);
+  await page.locator('#fields .frow button[title="Remove field"]').click();
+  await expect(page.locator('#fields .frow')).toHaveCount(0);
+});
+
+test('link button editor adds and removes rows', async ({ page }) => {
+  await page.locator('#plus').click();
+  await page.locator('#mbtns').click();
+  await expect(page.locator('#btnpanel')).toBeVisible();
+  await expect(page.locator('#btnrows .brow')).toHaveCount(1);
+  await page.locator('#addbtn').click();
+  await expect(page.locator('#btnrows .brow')).toHaveCount(2);
+  await page.locator('#btnrows .brow button[title="Remove button"]').last().click();
+  await expect(page.locator('#btnrows .brow')).toHaveCount(1);
+});
+
+test('poll editor adds and removes answers without going below two', async ({ page }) => {
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await expect(page.locator('#pollpanel')).toBeVisible();
+  await expect(page.locator('#p_ans .arow')).toHaveCount(2);
+  await page.locator('#addans').click();
+  await expect(page.locator('#p_ans .arow')).toHaveCount(3);
+  await page.locator('#p_ans .arow button[title="Remove answer"]').last().click();
+  await expect(page.locator('#p_ans .arow')).toHaveCount(2);
+});
+
+test('send options toggles remain interactive', async ({ page }) => {
+  await page.locator('#plus').click();
+  await page.locator('#mopts').click();
+  await expect(page.locator('#optpanel')).toBeVisible();
+  await page.locator('#o_silent').check();
+  await expect(page.locator('#o_silent')).toBeChecked();
+  await page.locator('#o_noemb').check();
+  await expect(page.locator('#o_noemb')).toBeChecked();
+});
+
+test('emoji picker opens and search field accepts input', async ({ page }) => {
+  await page.locator('#emojibtn').click();
+  await expect(page.locator('#picker')).toHaveClass(/open/);
+  await page.locator('#search').fill('smile');
+  await expect(page.locator('#search')).toHaveValue('smile');
+});
+
+test('formatting controls appear for a selected message range and apply markdown', async ({ page }) => {
+  const message = page.locator('#message');
+  await message.fill('format me');
+  await page.evaluate(() => {
+    const node = document.querySelector('#message').firstChild;
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, 6);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new Event('selectionchange'));
+  });
+  await expect(page.locator('#formattools')).toBeVisible();
+  await page.locator('#formattools [data-md="**"]').click();
+  await expect(message).toContainText('**format**');
+});
+
+test('mobile viewport keeps composer and plus menu usable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator('#bar')).toBeVisible();
+  await page.locator('#plus').click();
+  await expect(page.locator('#plusmenu')).toHaveClass(/open/);
+  await expect(page.locator('#mfile')).toBeVisible();
+});

@@ -1761,7 +1761,12 @@ function formToOpts(){
 }
 function renderChips(){
   const box=$('chips');box.innerHTML='';
-  const feat=(k,label)=>{if(featOn(k)&&openPanelKey!==k)box.append(el('span',{class:'chip2 clk'},el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)}),el('button',{text:'\u00d7',title:'Remove',onclick:()=>disableFeature(k)})))};
+  // Keep active-feature chips visible even while their editor is open.
+  const feat=(k,label)=>{if(featOn(k)){
+    const edit=el('span',{text:label,title:'Edit',onclick:()=>showPanel(k)});
+    const remove=el('button',{type:'button',text:'\u00d7',title:'Remove '+label,onclick:e=>{e.preventDefault();e.stopPropagation();disableFeature(k)}});
+    box.append(el('span',{class:'chip2 clk'},edit,remove));
+  }};
   const ne=embedsState.map(embedFromState).filter(Boolean).length;
   feat('emb','Embed'+(ne>1?' \u00d7'+ne:''));feat('btn','Buttons');feat('poll','Poll');
   const add=(t,clear)=>box.append(el('span',{class:'chip2'},t,el('button',{text:'\u00d7',title:'Remove',onclick:()=>{clear();optsToForm();formToOpts()}})));

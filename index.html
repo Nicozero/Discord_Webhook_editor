@@ -1600,7 +1600,7 @@ function updatePreview(){
   if(embedOn||btnOn||pollOn)renderChips();
   if(!any){pv.hidden=true;pv.innerHTML='';return}
   const near=feed.scrollHeight-feed.scrollTop-feed.clientHeight<160;
-  const ts=Date.now(),g=groupInfo(m,ts);\n  addActivity('Message queued',m.content.slice(0,90)||'Attachment or rich content');
+  const ts=Date.now(),g=groupInfo(m,ts);\n  addActivity('Message queued','Sending to selected webhook');
   pv.hidden=false;pv.innerHTML='';
   if(g.newDay)pv.append(dividerEl(ts));
   pv.append(buildMsg(m,{ts,cont:g.cont}).row);

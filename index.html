@@ -421,7 +421,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 @media(max-width:700px){
   #picker{
     position:fixed;
-    z-index:35;
+    /* The mobile editor is a full-screen layer (z-index:60). The picker
+       must sit above it when launched from poll/button emoji slots. */
+    z-index:70;
     left:0;
     right:0;
     bottom:calc(64px + env(safe-area-inset-bottom));
@@ -1693,10 +1695,11 @@ function makeEmojiSlot(get,set){
   btn.onclick=e=>{
     e.preventDefault();e.stopPropagation();
     const slotTarget={apply:v=>{set(v);paint();updatePreview()}};
+    // Register the destination before opening the picker: opening it can move focus
+    // and run close/focus handlers synchronously.
     emojiTarget=slotTarget;
-    togglePicker(true);
-    // Keep the slot callback alive even if focus moves to the picker search field.
     pickerSlotTarget=slotTarget;
+    togglePicker(true);
   };
   clr.onclick=e=>{e.stopPropagation();set('');paint();updatePreview()};
   paint();wrap.append(btn,clr);return wrap;

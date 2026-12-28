@@ -33,9 +33,11 @@ function problem(){
 }
 async function send(){
   const w=curWh(),m=currentMsg();
+  const hasContent=!!(m.content||m.files.length||m.embeds.length||m.poll||m.components.length);
+  if(!hasContent)return;
+  addActivity('Send requested',w?(w.whName||'Selected webhook')+' · preparing request':'No webhook selected','pending');
   const bad=problem();
-  if(bad){const c=$('count');c.hidden=false;c.classList.add('over');c.textContent=bad;return}
-  if(!m.content&&!m.files.length&&!m.embeds.length&&!m.poll&&!m.components.length)return;
+  if(bad){addActivity('Send blocked',bad,'bad');const c=$('count');c.hidden=false;c.classList.add('over');c.textContent=bad;return}
   if([...m.content].length>2000){updatePreview();return}
   if(editing){saveEdit(m);return}
   acClose();
@@ -45,11 +47,11 @@ async function send(){
   if(g.newDay)$('log').append(dividerEl(ts));
   lastMeta={key:keyOfMsg(m),ts};
   const {row,col,body}=buildMsg(m,{ts,cont:g.cont});
-  if(!w){col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
+  if(!w){addActivity('Not sent','No webhook selected. Add a webhook before sending.','bad');col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
   const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
-  msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
-  const fail=text=>{
+  const fail=(text,diagnostic='')=>{
+    addActivity('Send failed',diagnostic||text,'bad');
     st.className='st err';st.textContent=text;
     const retry=el('button',{text:'Retry',onclick:()=>{acts.remove();st.remove();row.classList.add('sending');post()}});
     const edit=el('button',{class:'ghost',text:'Edit',onclick:()=>{
@@ -63,19 +65,28 @@ async function send(){
   };
   async function post(){
   try{
+    addActivity('Request in progress','Waiting for Discord response. The webhook URL and token are not recorded.','pending');
     const res=await fetchDiscord(w.url+query,{method:'POST',body:fd});
     row.classList.remove('sending');
-    if(res.ok){unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
+    if(res.ok){addActivity('Message sent',`${w.whName||'Selected webhook'} · HTTP ${res.status}`,'ok');unsent.delete(row);let j=null;try{j=await res.json()}catch(e){}if(j&&j.id){
       const thread=(j.channel_id&&w.channelId&&j.channel_id!==w.channelId)?j.channel_id:tid;
       const keep=ttlMs()>0,rec={id:j.id,url:w.url,name:m.name,avatar:m.avatar,content:m.content,ts,embeds:m.embeds,components:m.components,poll:m.poll,thread,atts:(j.attachments||[]).map(a=>({url:a.url,name:a.filename,type:a.content_type||'',size:a.size})),exp:Date.now()+ttlMs()};
       if(keep){msgDB.push(rec);if(msgDB.length>300)msgDB.splice(0,msgDB.length-300);saveMsgs();row.dataset.exp=rec.exp}
       addTools(row,body,j.id,w.url,m.content,keep?rec:null,thread);
       if(usedName&&thread){opts.tid=thread;opts.tname='';opts.tags='';optsToForm();formToOpts()}
     }}
-    else{let t='';try{t=(await res.json()).message}catch(e){}fail('Failed ('+res.status+') '+(t||''))}
-  }catch(e){row.classList.remove('sending');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.')}
+    else{let raw='',t='';try{raw=await res.text();const j=JSON.parse(raw);t=j.message||JSON.stringify(j.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail)}
+  }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail)}
   }
-  await post();
+  // Dispatch the webhook request before touching the composer. This ordering
+  // is intentional: a UI reset must never delay or prevent the network send.
+  const sending=post();
+  try{
+    msg.innerHTML='';lastRange=null;pending=[];renderFiles();resetCompose();grow();updatePreview();$('feed').scrollTop=$('feed').scrollHeight;
+  }catch(uiError){
+    console.error('Composer reset after send failed:',uiError);
+  }
+  await sending;
 }
 
 /* ---------- webhook tools and raw payload ---------- */
@@ -161,9 +172,30 @@ renderAll();renderPicker();grow();updatePreview();
 const wide=matchMedia('(min-width:1100px)');
 const dock=()=>['embpanel','btnpanel','pollpanel','optpanel'].forEach(id=>wide.matches?$('side').append($(id)):document.querySelector('footer').insertBefore($(id),$('chips')));
 wide.addEventListener('change',dock);dock();
-document.querySelectorAll('#formattools [data-md]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=e=>{e.stopPropagation();
-  const sel=getSelection(),t=sel.rangeCount&&msg.contains(sel.anchorNode)?serializeNode(sel.getRangeAt(0).cloneContents()):'';
-  emojiTarget=null;insertText(b.dataset.md+(t||'text')+b.dataset.md)}});
+let formatRange=null;
+function syncFormatTools(){
+  const sel=getSelection();
+  const selected=!!(sel&&sel.rangeCount&&!sel.isCollapsed&&msg.contains(sel.anchorNode)&&msg.contains(sel.focusNode));
+  if(selected)formatRange=sel.getRangeAt(0).cloneRange();
+  $('formattools').hidden=!selected&&!formatRange;
+}
+document.addEventListener('selectionchange',syncFormatTools);
+msg.addEventListener('keyup',syncFormatTools);
+msg.addEventListener('mouseup',syncFormatTools);
+document.querySelectorAll('#formattools [data-md]').forEach(b=>{
+  b.addEventListener('pointerdown',e=>e.preventDefault());
+  b.onclick=e=>{
+    e.preventDefault();e.stopPropagation();
+    const sel=getSelection();
+    const r=sel&&sel.rangeCount&&!sel.isCollapsed&&msg.contains(sel.anchorNode)?sel.getRangeAt(0).cloneRange():formatRange;
+    if(!r||r.collapsed||!msg.contains(r.startContainer)||!msg.contains(r.endContainer))return;
+    const t=serializeNode(r.cloneContents()),wrapped=document.createTextNode(b.dataset.md+t+b.dataset.md);
+    r.deleteContents();r.insertNode(wrapped);
+    const next=document.createRange();next.setStartAfter(wrapped);next.collapse(true);
+    sel.removeAllRanges();sel.addRange(next);formatRange=null;lastRange=next.cloneRange();
+    msg.focus({preventScroll:true});updatePreview();syncFormatTools();
+  };
+});
 function loadTpl(t){
   ({embedsState,btnState,pollState,embedOn,btnOn,pollOn}=structuredClone(t.data));embIdx=0;
   msg.innerHTML='';msg.append(fragFromText(t.text));lastRange=null;
@@ -180,7 +212,7 @@ function openTpl(){
 }
 $('tplbtn').onclick=e=>{e.stopPropagation();openTpl()};
 $('editcancel').onclick=stopEdit;
-$('aabtn').onclick=e=>{e.stopPropagation();const open=$('formattools').hidden;$('formattools').hidden=!open;$('aabtn').setAttribute('aria-expanded',String(open))};
+
 const purge=()=>{msgDB=msgDB.filter(r=>store.webhooks.some(w=>w.url===r.url));saveMsgs()};
 document.querySelectorAll('#tbar [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();$(b.dataset.go).click()});
 $('expbtn').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,webhooks:store.webhooks,avatars:store.avatars,templates:store.templates||[]})],{type:'application/json'})),download:'webhook-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};

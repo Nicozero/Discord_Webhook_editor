@@ -16,6 +16,19 @@ test.describe('mobile editor focus stability', () => {
   test('composer-to-editor and field switches preserve the newly tapped focus', async ({ page }) => {
     await page.evaluate(() => {
       window.__editorFocusTrace = [];
+      window.__editorBlurTrace = [];
+      const fieldName = target => {
+        if (target.matches('#message')) return 'composer';
+        if (target.matches('#p_q')) return 'question';
+        if (target.matches('#p_ans input[type="text"]')) {
+          return 'answer-' + [...document.querySelectorAll('#p_ans input[type="text"]')].indexOf(target);
+        }
+        return null;
+      };
+      document.addEventListener('focusout', event => {
+        const name = fieldName(event.target);
+        if (name) window.__editorBlurTrace.push(name);
+      });
       document.addEventListener('focusin', event => {
         const target = event.target;
         if (target.matches('#message')) {
@@ -61,6 +74,11 @@ test.describe('mobile editor focus stability', () => {
       'question',
       'answer-0',
       'answer-1'
+    ]);
+    await expect.poll(() => page.evaluate(() => window.__editorBlurTrace)).toEqual([
+      'composer',
+      'question',
+      'answer-0'
     ]);
   });
 

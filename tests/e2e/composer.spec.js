@@ -249,7 +249,7 @@ test('mobile emoji picker keeps the same height from composer and editor entry p
   await expect(picker).toBeVisible();
   const composerHeight = await picker.evaluate(node => Math.round(node.getBoundingClientRect().height));
 
-  await page.locator('header').click();
+  await page.locator('#mainpane > header').click();
   await expect(picker).not.toHaveClass(/open/);
   await page.locator('#plus').click();
   await page.locator('#mpoll').click();

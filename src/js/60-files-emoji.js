@@ -207,7 +207,7 @@ function setPreview(it){
   if(!it){p.append(el('span',{class:'big',text:'\u{1F642}'}),el('span',{text:'Pick an emoji (hold Shift to keep this open)'}));return}
   if(it.k==='t'){p.textContent=it.text;return}
   if(it.k==='s'){p.append(el('img',{src:stickerUrl(it,64),alt:''}),el('b',{text:it.name}),it.guild?el('span',{text:it.guild}):'');return}
-  if(it.k==='c')p.append(el('img',{src:emojiUrl(it,64),alt:''}),el('b',{text:':'+it.name+':'}),it.guild?el('span',{text:it.guild}):'');
+  if(it.k==='c')p.append(el('img',{src:store.anim&&it.animated?emojiUrl(it,64):staticEmojiUrl(it,64),alt:''}),el('b',{text:':'+it.name+':'}),it.guild?el('span',{text:it.guild}):'');
   else p.append(el('span',{class:'big',text:it.c}),it.n?el('b',{text:':'+it.n.replace(/ /g,'_')+':'}):'');
 }
 function pick(it,e){
@@ -256,21 +256,26 @@ function bindToneMenu(n,it){
   ['touchend','touchmove','touchcancel'].forEach(ev=>n.addEventListener(ev,()=>{if(t){clearTimeout(t);t=null}},{passive:true}));
   n.addEventListener('contextmenu',e=>{e.preventDefault();n._lp=false;showToneMenu(n,it)});
 }
+function staticEmojiUrl(it,size=32){return `https://cdn.discordapp.com/emojis/${it.id}.webp?size=${size}&animated=false`}
 function makeCell(it){
   let n;
   if(it.k==='u'){n=el('span',{text:it.c});if(it.b&&toneBase(it.b))bindToneMenu(n,it)}
   else{
     n=el('img',{alt:'',decoding:'async',class:it.animated?'anim':''});
-    const live=store.anim&&it.animated;
-    n.dataset.src=live?emojiUrl(it,32):thumbUrl(it);if(live)n.dataset.raw='1';
-    n.dataset.fb=emojiUrl(it,32);
+    const live=!!(store.anim&&it.animated),fallback=staticEmojiUrl(it,32);
+    n.dataset.src=live?emojiUrl(it,32):fallback;
+    n.dataset.fb=fallback;
+    if(live)n.dataset.raw='1';
     n.onload=()=>n.classList.add('ld');
-    n.onerror=()=>{if(n.src!==n.dataset.fb)n.src=n.dataset.fb};
+    n.onerror=()=>{
+      if(n.dataset.fallbackTried)return;
+      n.dataset.fallbackTried='1';
+      if(live&&n.src!==fallback){n.dataset.raw='1';n.src=fallback}
+    };
     pio.observe(n);
   }
   n.onclick=e=>{if(n._lp){n._lp=false;return}hideToneMenu();$('tones').classList.remove('open');pick(it,e)};
-  n.onmouseenter=()=>{if(pkScrolling)return;setPreview(it);if(it.animated&&!store.anim)n.src=emojiUrl(it,32)};
-  n.onmouseleave=()=>{if(it.animated&&!store.anim)n.src=thumbUrl(it)};
+  n.onmouseenter=()=>{if(!pkScrolling)setPreview(it)};
   return n;
 }
 function fillBox(box){

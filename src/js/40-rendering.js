@@ -8,7 +8,11 @@ function fmtTs(sec,style){
 const mdWrap=(tag,m,p)=>{const n=el(tag);mdInline(m[1],n);p.append(n)};
 function emojiImg(name,id,an,code,big){
   const sz=big?64:32,img=el('img',{class:'emoji'+(big?' jumbo':''),src:emojiSrc(id,an,sz),alt:':'+name+':',title:':'+name+':','data-code':code});
-  img.onerror=()=>{if(!img.dataset.fb){img.dataset.fb='1';img.src=`https://cdn.discordapp.com/emojis/${id}.${an?'gif':'png'}?size=${sz}`}else img.replaceWith(el('span',{class:'ef',text:':'+name+':'}))};
+  img.dataset.emojiId=id;img.dataset.animated=an?'1':'0';img.dataset.emojiSize=String(sz);
+  img.onerror=()=>{
+    if(an&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(id,sz);return}
+    img.replaceWith(el('span',{class:'ef',text:':'+name+':'}));
+  };
   return img;
 }
 const MD_RULES=[

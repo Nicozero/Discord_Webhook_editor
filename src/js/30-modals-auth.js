@@ -6,7 +6,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
 /* webhooks */
 $('whgo').onclick=async()=>{
   const url=$('whurl').value.trim().split('?')[0],st=$('whstat');st.style.color='';
-  if(!WH_RE.test(url)){st.style.color='var(--red)';st.textContent='That does not look like a Discord webhook URL.';return}
+  if(!validWebhookUrl(url)){st.style.color='var(--red)';st.textContent='That does not look like a Discord webhook URL.';return}
   if(store.webhooks.some(w=>w.url===url)){st.style.color='var(--red)';st.textContent='This webhook is already saved.';return}
   $('whgo').disabled=true;st.textContent='Reading webhook\u2026';
   const w={url};await resolveWebhook(w);

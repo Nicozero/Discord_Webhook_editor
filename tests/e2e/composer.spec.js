@@ -259,3 +259,37 @@ test('mobile emoji picker keeps the same height from composer and editor entry p
   expect(editorHeight).toBe(composerHeight);
 });
 
+
+
+test('user-token connection loads servers without persisting the token', async ({ page }) => {
+  const authHeaders = [];
+  await page.route('https://discord.com/api/v10/users/@me', async route => {
+    authHeaders.push(route.request().headers().authorization);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: '42', username: 'TestUser' })
+    });
+  });
+  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+    authHeaders.push(route.request().headers().authorization);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: '123456789012345678', name: 'Test Server', icon: null }])
+    });
+  });
+
+  await page.locator('#setbtn').click();
+  await page.locator('#tokbtn').click();
+  await page.locator('#toktype').selectOption('user');
+  await page.locator('#tok').fill('test-user-token');
+  await page.locator('#tokgo').click();
+
+  await expect(page.locator('#tokstat')).toContainText('Signed in as TestUser');
+  await expect(page.locator('#srvlist .srow')).toHaveCount(1);
+  await expect(page.locator('#tok')).toHaveValue('');
+  expect(authHeaders).toEqual(['test-user-token', 'test-user-token']);
+  const stored = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(stored).not.toContain('test-user-token');
+});

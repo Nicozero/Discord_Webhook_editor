@@ -217,13 +217,6 @@ const purge=()=>{msgDB=msgDB.filter(r=>store.webhooks.some(w=>w.url===r.url));sa
 document.querySelectorAll('#tbar [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();$(b.dataset.go).click()});
 $('expbtn').onclick=()=>{const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,webhooks:store.webhooks,avatars:store.avatars,templates:store.templates||[]})],{type:'application/json'})),download:'webhook-backup.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('impbtn').onclick=()=>$('impfile').click();
-function validWebhookUrl(value){
-  if(typeof value!=='string'||value.length>300)return false;
-  try{
-    const u=new URL(value);
-    return u.protocol==='https:'&&/^(?:[a-z0-9-]+\.)?discord(?:app)?\.com$/i.test(u.hostname)&&/^\/api(?:\/v\d+)?\/webhooks\/\d+\/[\w-]+\/?$/.test(u.pathname)&&!u.search&&!u.hash;
-  }catch(e){return false}
-}
 function safeBackupTemplate(t){
   return !!t&&typeof t==='object'&&!Array.isArray(t)&&typeof t.name==='string'&&t.name.trim().length>0&&t.name.length<=80&&typeof t.text==='string'&&t.text.length<=2000&&!!t.data&&typeof t.data==='object'&&!Array.isArray(t.data);
 }

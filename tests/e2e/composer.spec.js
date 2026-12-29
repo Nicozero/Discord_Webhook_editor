@@ -196,3 +196,66 @@ test('attachment menu keeps icons and descriptions after opening an editor', asy
   await expect(item.locator('b')).toHaveText('Hide buttons');
   await expect(item.locator('small')).toHaveText('Add link buttons to your message');
 });
+
+test('animated emoji playback toggle refreshes picker emoji sources', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('whsender2', JSON.stringify({
+      anim: true,
+      emojiCache: [{
+        gid: 'test-guild',
+        name: 'Playback Test Server',
+        emojis: [{ id: '123456789012345678', name: 'wave', animated: true }],
+        stickers: []
+      }]
+    }));
+  });
+  await page.reload();
+  await page.locator('#emojibtn').click();
+  const animated = page.locator('#grid .eg img.anim').first();
+  await expect(animated).toHaveAttribute('data-src', /\\.gif\\?/);
+
+  await page.evaluate(() => {
+    const toggle = document.querySelector('#animtoggle');
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.locator('#grid .eg img.anim').first()).toHaveAttribute('data-src', /\\.webp\\?/);
+});
+
+test('server navigation remains available when emoji search has no matches', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('whsender2', JSON.stringify({
+      emojiCache: [{
+        gid: 'test-guild',
+        name: 'Search Test Server',
+        emojis: [{ id: '123456789012345678', name: 'wave', animated: false }],
+        stickers: []
+      }]
+    }));
+  });
+  await page.reload();
+  await page.locator('#emojibtn').click();
+  await expect(page.locator('#prail button[title="Search Test Server"]')).toBeVisible();
+  await page.locator('#search').fill('no-such-emoji');
+  await expect(page.locator('#prail button[title="Search Test Server"]')).toBeVisible();
+  await expect(page.locator('#grid')).toContainText('No matching emoji in this server.');
+});
+
+test('mobile emoji picker keeps the same height from composer and editor entry points', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator('#emojibtn').click();
+  const picker = page.locator('#picker');
+  await expect(picker).toBeVisible();
+  const composerHeight = await picker.evaluate(node => Math.round(node.getBoundingClientRect().height));
+
+  await page.locator('header').click();
+  await expect(picker).not.toHaveClass(/open/);
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await page.locator('#p_ans .eslotbtn').first().click();
+  await expect(picker).toBeVisible();
+  const editorHeight = await picker.evaluate(node => Math.round(node.getBoundingClientRect().height));
+  expect(editorHeight).toBe(composerHeight);
+});
+

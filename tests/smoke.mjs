@@ -44,4 +44,19 @@ assert.equal(valid('https://discord.com.attacker.example/api/webhooks/123456/tok
 assert.equal(valid('https://discord.com/api/webhooks/123456/token?x=1'), false);
 assert.equal(valid('https://discord.com/api/webhooks/123456/token/extra'), false);
 
-console.log('Smoke tests passed: inline JS syntax, both token modes, bounded requests, and backup URL validation.');
+
+const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+assert.match(pagesWorkflow, /workflows:\s*\["Validate"\][\s\S]*?types:\s*\[completed\][\s\S]*?branches:\s*\[main, beta\]/);
+assert.match(pagesWorkflow, /workflow_run\.conclusion == 'success'/);
+assert.match(pagesWorkflow, /workflow_run\.event == 'push'/);
+assert.match(pagesWorkflow, /status=completed/);
+assert.match(pagesWorkflow, /select\(\.conclusion == "success" and \.event == "push"\)/);
+assert.match(pagesWorkflow, /main_sha="\$HEAD_SHA"/);
+assert.match(pagesWorkflow, /beta_sha="\$HEAD_SHA"/);
+assert.match(pagesWorkflow, /A newer successful beta validation exists/);
+assert.match(pagesWorkflow, /A newer successful main validation exists/);
+assert.match(pagesWorkflow, /ref: \$\{\{ steps\.resolve\.outputs\.main_sha \}\}/);
+assert.match(pagesWorkflow, /ref: \$\{\{ steps\.resolve\.outputs\.beta_sha \}\}/);
+assert.doesNotMatch(pagesWorkflow, /^  push:/m, 'Pages must not deploy directly from an unvalidated push');
+
+console.log('Smoke tests passed: inline JS syntax, token modes, bounded requests, backup validation, and Pages workflow safety.');

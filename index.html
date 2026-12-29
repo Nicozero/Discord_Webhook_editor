@@ -2173,7 +2173,7 @@ function renderPicker(){
   groups.forEach(g=>{
     let items=g.emojis.filter(e=>!q||e.name.toLowerCase().includes(q)).map(e=>({k:'c',...e,guild:g.name}));
     items=[...items.filter(e=>!e.animated),...items.filter(e=>e.animated)];
-    if(items.length)secs.push({name:g.name,icon:g.icon,letter:g.name.trim().charAt(0).toUpperCase(),items,srv:true});
+    if(items.length||q)secs.push({name:g.name,icon:g.icon,letter:g.name.trim().charAt(0).toUpperCase(),items,srv:true});
   });
   loadUni().forEach(c=>{
     const whole=q&&c.name.toLowerCase().includes(q),list=(!q||whole)?c.list:c.list.filter(x=>x.n.includes(q));
@@ -2184,7 +2184,7 @@ function renderPicker(){
   secs.forEach(sc=>{
     if(!sepDone&&sc.kind==='u'&&btns.length){rail.append(el('hr'));sepDone=true}
     const sec=el('div',{}),h=el('div',{class:'gh'}),arrow=icon('down');h.append(arrow);if(sc.icon)h.append(el('img',{src:sc.icon,alt:''}));h.append(sc.name);sec.append(h);
-    const box=el('div',{class:'eg'});box._sc=sc;box.style.minHeight=Math.ceil(sc.items.length/cols)*chh+'px';
+    const box=el('div',{class:'eg'});box._sc=sc;box.style.minHeight=Math.ceil(sc.items.length/cols)*chh+'px';if(!sc.items.length)box.append(el('p',{class:'hint',style:'padding:8px 4px',text:'No matching emoji in this server.'}));
     h.onclick=()=>{box.hidden=!box.hidden;arrow.innerHTML=box.hidden?SV.right:SV.down};
     sec.append(box);grid.append(sec);els.push(sec);sio.observe(box);
     const b=el('button',{title:sc.name,class:sc.srv?(sc.icon?'':'letter'):'cat'});
@@ -2262,9 +2262,9 @@ function togglePicker(force){
 $('emojibtn').onclick=e=>{e.stopPropagation();emojiTarget=(activeField&&activeField.isConnected&&activeField.offsetParent)?activeField:null;togglePicker(false)};
 msg.addEventListener('focus',()=>{emojiTarget=null});
 let pkExpanded=false;
-const pkPanelOpen=()=>!!document.querySelector('.xpanel.open,#embpanel.open');
+
 const pkVh=()=>document.documentElement.clientHeight||window.innerHeight;
-const pkMin=()=>Math.round(pkVh()*(pkPanelOpen()?.38:.52)),pkMax=()=>Math.round(pkVh()*.86);
+const pkMin=()=>Math.round(pkVh()*.52),pkMax=()=>Math.round(pkVh()*.86);
 function pkApply(h,smooth){
   const pk=$('picker');document.documentElement.style.setProperty('--picker-height',h+'px');pk.style.transition=smooth?'height .26s cubic-bezier(.2,.8,.2,1)':'none';pk.style.height=h+'px';
   if(smooth)setTimeout(()=>{pk.style.transition=''},300);

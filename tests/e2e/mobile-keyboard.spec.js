@@ -63,4 +63,23 @@ test.describe('mobile editor focus stability', () => {
       'answer-1'
     ]);
   });
+
+  test('emoji picker toggle restores composer focus and input mode', async ({ page }) => {
+    const composer = page.locator('#message');
+    const picker = page.locator('#picker');
+
+    await composer.tap();
+    await expect(composer).toBeFocused();
+
+    await page.locator('#emojibtn').tap();
+    await expect(picker).toHaveClass(/open/);
+    await expect(composer).not.toBeFocused();
+    await expect(composer).toHaveAttribute('inputmode', 'none');
+
+    await page.locator('#emojibtn').tap();
+    await expect(picker).not.toHaveClass(/open/);
+    await expect(composer).toBeFocused();
+    await expect(composer).toHaveAttribute('inputmode', 'text');
+  });
+
 });

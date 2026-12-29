@@ -13,12 +13,14 @@ test.describe('mobile editor focus stability', () => {
     await page.goto('/');
   });
 
-  test('switching between poll text fields keeps focus on the newly tapped field', async ({ page }) => {
+  test('composer-to-editor and field switches preserve the newly tapped focus', async ({ page }) => {
     await page.evaluate(() => {
       window.__editorFocusTrace = [];
       document.addEventListener('focusin', event => {
         const target = event.target;
-        if (target.matches('#p_q')) {
+        if (target.matches('#message')) {
+          window.__editorFocusTrace.push('composer');
+        } else if (target.matches('#p_q')) {
           window.__editorFocusTrace.push('question');
         } else if (target.matches('#p_ans input[type="text"]')) {
           const index = [...document.querySelectorAll('#p_ans input[type="text"]')].indexOf(target);
@@ -27,7 +29,12 @@ test.describe('mobile editor focus stability', () => {
       });
     });
 
+    const composer = page.locator('#message');
+    await composer.tap();
+    await expect(composer).toBeFocused();
+
     await page.locator('#plus').tap();
+    await expect(composer).toHaveAttribute('inputmode', 'none');
     await page.locator('#mpoll').tap();
     await expect(page.locator('#mobileEditor')).toHaveClass(/open/);
 
@@ -36,6 +43,8 @@ test.describe('mobile editor focus stability', () => {
 
     await question.tap();
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('p_q');
+    // The previous composer field must be restored without stealing focus.
+    await expect(composer).toHaveAttribute('inputmode', 'text');
 
     await answers.nth(0).tap();
     await expect.poll(() => page.evaluate(() =>
@@ -48,6 +57,7 @@ test.describe('mobile editor focus stability', () => {
     )).toBe(true);
 
     await expect.poll(() => page.evaluate(() => window.__editorFocusTrace)).toEqual([
+      'composer',
       'question',
       'answer-0',
       'answer-1'

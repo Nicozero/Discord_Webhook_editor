@@ -5,7 +5,12 @@ on:
     branches: [main, beta]
     paths:
       - "index.html"
+      - "src/**"
       - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["Validate"]
+    types: [completed]
+    branches: [beta]
   workflow_dispatch:
 
 permissions:

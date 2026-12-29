@@ -221,7 +221,7 @@ $('logbtn').onclick=e=>{e.stopPropagation();$('activityPanel').classList.toggle(
 $('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem('whsender_send_diagnostics')}catch(e){}renderActivity()};
 document.addEventListener('pointerdown',e=>{const panel=$('activityPanel'),button=$('logbtn');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!button.contains(e.target))panel.classList.remove('open')});
 
-$('animtoggle').onchange=e=>{store.anim=e.target.checked;save();renderPicker()};
+$('animtoggle').onchange=e=>{store.anim=e.target.checked;save();refreshEmojiPlayback()};
 $('tokbtn').addEventListener('click',()=>closeM('mSettings'));
 function moveWh(i,d){
   const j=i+d;if(j<0||j>=store.webhooks.length)return;

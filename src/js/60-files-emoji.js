@@ -2,6 +2,7 @@
 let kbEl=null;
 function closePops(keep){
   ['plusmenu','picker','plusbackdrop'].forEach(i=>$(i).classList.remove('open'));
+  if(!keep)pickerSlotTarget=null;
   $('plus').setAttribute('aria-expanded','false');
   $('emojibtn').innerHTML=SV.mood;$('picker').classList.remove('full');$('picker').style.height='';$('picker').style.transition='';pkExpanded=false;
   document.querySelectorAll('.etarget').forEach(x=>x.classList.remove('etarget'));
@@ -18,7 +19,7 @@ $('plus').onclick=e=>{
     $('plus').setAttribute('aria-expanded','true');
   }
 };
-$('plusclose').onclick=closePops;
+
 $('plusbackdrop').onclick=closePops;
 $('mfile').onclick=()=>{closePops();$('filein').click()};
 document.addEventListener('click',e=>{
@@ -33,10 +34,19 @@ function renderFiles(){
   const box=$('files');box.innerHTML='';
   pending.forEach((f,i)=>{
     const c=el('div',{class:'chip'});if(f.type.startsWith('image/'))c.append(el('img',{src:URL.createObjectURL(f),alt:''}));
-    c.append(el('div',{text:f.name}),el('button',{class:'x',text:'\u00d7',title:'Remove',onclick:()=>{pending.splice(i,1);renderFiles()}}));box.append(c);
+    c.append(el('div',{text:f.name}),el('button',{type:'button',class:'x','data-remove-index':String(i),text:'\u00d7',title:'Remove attachment'}));box.append(c);
   });
   updatePreview();
 }
+$('files').addEventListener('click',e=>{
+  const b=e.target instanceof Element?e.target.closest('button[data-remove-index]'):null;
+  if(!b||!$('files').contains(b))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const i=Number(b.dataset.removeIndex);
+  if(!Number.isInteger(i)||i<0||i>=pending.length)return;
+  pending.splice(i,1);
+  renderFiles();
+},true);
 const dz=$('mainpane');
 ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drop')}));
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drop')}));
@@ -119,7 +129,7 @@ function acPick(it){
 }
 $('picker').addEventListener('mousedown',e=>{if(e.target.id!=='search')e.preventDefault()});
 msg.addEventListener('input',()=>{grow();updatePreview()});
-let emojiTarget=null,activeField=null;
+let emojiTarget=null,activeField=null,pickerSlotTarget=null;
 function insertIntoField(f,t){
   const s=f.selectionStart??f.value.length,e=f.selectionEnd??s;
   f.value=f.value.slice(0,s)+t+f.value.slice(e);
@@ -128,7 +138,11 @@ function insertIntoField(f,t){
   if(!isTouch()){try{f.focus({preventScroll:true});f.setSelectionRange(pos,pos)}catch(_){}}
 }
 function insertText(t){
-  if(emojiTarget&&emojiTarget.apply){emojiTarget.apply(t.trim());emojiTarget=null;closePops();return}
+  const target=pickerSlotTarget||(emojiTarget&&emojiTarget.apply?emojiTarget:null);
+  if(target&&target.apply){
+    emojiTarget=null;pickerSlotTarget=null;
+    target.apply(t.trim());closePops();return;
+  }
   if(emojiTarget&&emojiTarget.isConnected){insertIntoField(emojiTarget,t);return}
   const frag=fragFromText(t),last=frag.lastChild;if(!last)return;
   const sel=getSelection(),touch=isTouch();let r,fromSel=false;

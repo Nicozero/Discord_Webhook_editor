@@ -8,7 +8,9 @@ test('composer add menu opens and closes', async ({ page }) => {
   await page.locator('#plus').click();
   await expect(page.locator('#plusmenu')).toHaveClass(/open/);
   await expect(page.locator('#plusbackdrop')).toHaveClass(/open/);
-  await page.locator('#plusclose').click();
+  await expect(page.locator('#plusclose')).toHaveCount(0);
+  await expect(page.locator('#plusmenu .plushead strong')).toHaveText('Add to message');
+  await page.locator('#plusbackdrop').click({ position: { x: 10, y: 10 } });
   await expect(page.locator('#plusmenu')).not.toHaveClass(/open/);
 });
 
@@ -134,16 +136,15 @@ test('attachment chip × removes the active feature on desktop', async ({ page }
   await expect(page.locator('#btnpanel')).not.toBeVisible();
 });
 
-test('attachment chip × removes the active feature from the mobile editor', async ({ page }) => {
+test('mobile editor remove control removes the active poll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await page.locator('#plus').click();
   await page.locator('#mpoll').click();
   await expect(page.locator('#mobileEditor')).toHaveClass(/open/);
-  const remove = page.locator('#chips .chip2 button[title="Remove Poll"]');
-  await expect(remove).toBeVisible();
-  await remove.click();
-  await expect(page.locator('#chips .chip2 button[title="Remove Poll"]')).toHaveCount(0);
+  await expect(page.locator('#rmpoll')).toBeVisible();
+  await page.locator('#rmpoll').click();
+  await expect(page.locator('#chips .chip2')).toHaveCount(0);
   await expect(page.locator('#mobileEditor')).not.toHaveClass(/open/);
 });
 
@@ -178,4 +179,20 @@ test('mobile editor Cancel restores edits to an already active feature', async (
   await page.locator('#mpoll').click();
   await expect(page.locator('#p_q')).toHaveValue('Keep this question');
   await page.locator('#mobileEditorDone').click();
+});
+
+
+test('attachment menu keeps icons and descriptions after opening an editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('#plus').click();
+  const item = page.locator('#plusmenu #mbtns');
+  await expect(item.locator('.plusico')).toBeVisible();
+  await expect(item.locator('small')).toHaveText('Add link buttons to your message');
+
+  await item.click();
+  await page.locator('#plus').click();
+
+  await expect(item.locator('.plusico')).toBeVisible();
+  await expect(item.locator('b')).toHaveText('Hide buttons');
+  await expect(item.locator('small')).toHaveText('Add link buttons to your message');
 });

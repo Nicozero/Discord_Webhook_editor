@@ -55,7 +55,7 @@ input.nameinput:hover,input.nameinput:focus{background:var(--dark)}
 /* chat */
 main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative;background:var(--bg)}
 header{height:48px;display:flex;align-items:center;padding:0 16px;gap:8px;flex:none;position:relative;z-index:3;box-shadow:0 1px 0 rgba(4,4,5,.2),0 1.5px 0 rgba(6,6,7,.05),0 2px 0 rgba(4,4,5,.05)}
-header .hash{display:inline-flex;color:#80848e}header .hash svg{width:24px;height:24px}
+#logbtn{margin-left:auto;flex:none;min-width:42px;font-size:12px;font-weight:700}#activityPanel{position:fixed;z-index:30;top:56px;right:12px;width:min(420px,calc(100vw - 24px));max-height:min(72vh,640px);background:var(--side);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px #0008;display:none;flex-direction:column;overflow:hidden}#activityPanel.open{display:flex}#activityPanel .activity-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);color:var(--head);font-weight:700}#activityItems{overflow:auto;padding:6px 0}.activity-item{display:flex;gap:9px;padding:10px 12px;border-bottom:1px solid #ffffff0a;font-size:12px}.activity-item:last-child{border:0}.activity-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);margin-top:4px;flex:none}.activity-item.ok .activity-dot{background:var(--green)}.activity-item.bad .activity-dot{background:var(--red)}.activity-copy{min-width:0;flex:1;overflow-wrap:anywhere}.activity-copy b{display:block;color:var(--head);font-weight:650}.activity-copy small{display:block;color:var(--muted);margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}.activity-time{color:var(--muted);font-size:10px;white-space:nowrap}#activityItems:empty:after{content:"No send activity yet.";display:block;padding:22px;text-align:center;color:var(--muted);font-size:13px}@media(max-width:600px){#activityPanel{top:54px;right:8px;width:calc(100vw - 16px);max-height:65vh}}header .hash{display:inline-flex;color:#80848e}header .hash svg{width:24px;height:24px}
 header b{color:var(--head);font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vsep{width:1px;height:24px;background:var(--line);margin:0 8px;flex:none}
 .topic{color:var(--icon);font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -143,10 +143,9 @@ footer{padding:0 16px 24px;flex:none}
 #files:empty{display:none}
 .chip{background:var(--bg);border-radius:6px;padding:8px;width:140px;position:relative;font-size:12px}
 .chip img{width:100%;height:80px;object-fit:cover;border-radius:4px;display:block;margin-bottom:6px}
-.chip .x{position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;background:var(--red);border-radius:6px}
 .chip div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip{background:var(--side);width:160px}
-.chip .x{position:absolute;top:-8px;right:-8px;width:24px;height:24px;padding:0;background:var(--red);border-radius:6px}
+.chip .x{position:absolute;z-index:5;top:-8px;right:-8px;width:28px;height:28px;padding:0;background:var(--red);border:2px solid var(--side);border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:manipulation;cursor:pointer}
 .bar{display:flex;align-items:flex-end;padding:0 4px}
 .bar .ibtn{width:40px;height:44px}
 .inwrap{display:flex;flex:1;align-items:flex-end;min-width:0}
@@ -416,7 +415,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 @media(max-width:700px){
   #picker{
     position:fixed;
-    z-index:35;
+    /* The mobile editor is a full-screen layer (z-index:60). The picker
+       must sit above it when launched from poll/button emoji slots. */
+    z-index:70;
     left:0;
     right:0;
     bottom:calc(64px + env(safe-area-inset-bottom));
@@ -471,13 +472,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #plus{display:inline-flex;background:transparent;color:var(--icon);width:36px;height:40px;border-radius:50%;transition:background .16s,color .16s,transform .16s}
 #plus:hover{background:#ffffff12;color:var(--head)}
 #plus svg{width:26px;height:26px}
-#plusbackdrop{display:none}
-#plusmenu{left:0;bottom:calc(100% + 10px);width:min(320px,calc(100vw - 24px));padding:8px;border:1px solid #ffffff12;border-radius:14px;background:#232428;box-shadow:0 16px 44px #0008;transform-origin:bottom left}
+#plusbackdrop{display:none;position:fixed;inset:0;z-index:49;background:#0008;opacity:0;pointer-events:none;transition:opacity .2s}
+#plusbackdrop.open{display:block;opacity:1;pointer-events:auto}
+#plusmenu{z-index:50;left:0;bottom:calc(100% + 10px);width:min(320px,calc(100vw - 24px));padding:8px;border:1px solid #ffffff12;border-radius:14px;background:#232428;box-shadow:0 16px 44px #0008;transform-origin:bottom left}
 #plusmenu.open{display:block;animation:plusIn .16s ease-out}
 @keyframes plusIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 .plushead{display:flex;align-items:center;gap:10px;padding:5px 8px 10px;color:var(--head);font-size:14px}
 .plushead strong{font-weight:700;flex:1}
-.plusclose{display:none}
+
 .plusitem{display:flex!important;align-items:center;gap:12px;width:100%;padding:10px 9px!important;border-radius:9px;text-align:left;background:transparent!important;color:var(--text)!important;white-space:normal;transition:background .12s}
 .plusitem:hover{background:#ffffff0d!important}
 .plusitem>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -497,7 +499,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
  .plushead{padding:6px 4px 16px;font-size:15px}
  .plusgrab{display:block;width:36px;height:4px;border-radius:9px;background:#5c5f68;position:absolute;top:7px;left:calc(50% - 18px)}
  .plushead strong{padding-top:12px}
- .plusclose{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#383a40;color:var(--icon);font-size:23px;padding:0}
+
  .plusmenu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
  .plusitem{min-height:94px!important;display:flex!important;flex-direction:column;justify-content:center;gap:8px;padding:10px 4px!important;border-radius:14px!important;background:#2b2d33!important;text-align:center!important}
  .plusitem:active{background:#3a3d46!important;transform:scale(.97)}
@@ -510,9 +512,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 }
 @media(prefers-reduced-motion:reduce){#plusmenu,#plusbackdrop{animation:none!important;transition:none!important}}
 
-.format-tools{display:flex;gap:8px;padding:8px 8px 10px 58px}
+.format-tools{display:flex;align-items:center;justify-content:flex-start;gap:6px;padding:6px 8px 0}
 .format-tools[hidden]{display:none}
-.format-tools .fmt{min-width:42px;height:38px;border-radius:8px;background:#3a3c43;color:var(--text);font-size:14px}
+.format-tools .fmt{min-width:38px;height:34px;border-radius:7px;background:#3a3c43;color:var(--text);font-size:14px}
 .format-tools .fmt:hover{background:var(--blurple);color:#fff}
 .formatico{font-weight:800;font-size:17px}
 
@@ -540,6 +542,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #mobileEditor{display:none}
 @media(max-width:700px){
  #mobileEditor.open{display:flex;position:fixed;inset:0 0 auto;z-index:60;height:var(--vh,100dvh);flex-direction:column;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ #mobileEditor #picker{z-index:70}
  .mobile-editor-head{height:54px;min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel)}
  .mobile-editor-head strong{font-size:16px;color:var(--head)}.mobile-editor-head button{background:none;color:var(--link);padding:8px 4px;font-size:15px}.mobile-editor-head #mobileEditorDone{font-weight:700}
  #mobileEditorContent{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 16px 28px}

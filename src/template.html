@@ -31,6 +31,7 @@
       <div class="hrow"><span class="hash" data-ic="hash"></span><b id="chan">No webhook</b><span class="chev" data-ic="right"></span></div>
       <span class="vsep"></span><span class="topic" id="sub"></span>
     </div>
+    <button class="ibtn" id="logbtn" title="Send diagnostics" aria-label="Send diagnostics">LOG</button>
     <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
   </header>
 
@@ -98,18 +99,19 @@
       <div id="count" role="status" hidden></div>
       <div id="plusbackdrop" aria-hidden="true"></div>
       <div class="pop" id="plusmenu" role="menu" aria-label="Add to message">
-        <div class="plushead"><span class="plusgrab"></span><strong>Add to message</strong><button type="button" class="plusclose" id="plusclose" aria-label="Close">×</button></div>
+        <div class="plushead"><span class="plusgrab"></span><strong>Add to message</strong></div>
         <div class="plusmenu-grid"><button class="plusitem" id="mfile" role="menuitem"><span class="plusico fileico">↥</span><span><b>File</b><small>Upload an image or document</small></span></button>
         <button class="plusitem" id="membed" role="menuitem"><span class="plusico embedico">▤</span><span><b>Embed</b><small>Build a rich message card</small></span></button>
         <button class="plusitem" id="mbtns" role="menuitem"><span class="plusico buttonico">▣</span><span><b>Buttons</b><small>Add link buttons to your message</small></span></button>
         <button class="plusitem" id="mpoll" role="menuitem"><span class="plusico pollico">☷</span><span><b>Poll</b><small>Ask a question with answers</small></span></button>
         <button class="plusitem" id="mopts" role="menuitem"><span class="plusico optsico">⚙</span><span><b>Options</b><small>Configure delivery and mentions</small></span></button>
-        <button class="plusitem" id="aabtn" role="menuitem" aria-expanded="false"><span class="plusico formatico">Aa</span><span><b>Formatting</b><small>Bold, italic, spoiler and code</small></span></button>
-        </div><div class="format-tools" id="formattools" hidden><button class="fmt" data-md="**" title="Bold"><b>B</b></button><button class="fmt" data-md="*" title="Italic"><i>I</i></button><button class="fmt" data-md="||" title="Spoiler">||</button><button class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
+        
+        </div>
       </div>
 
       <div class="box">
         <div id="files"></div>
+        <div class="format-tools" id="formattools" hidden><button type="button" class="fmt" data-md="**" title="Bold"><b>B</b></button><button type="button" class="fmt" data-md="*" title="Italic"><i>I</i></button><button type="button" class="fmt" data-md="||" title="Spoiler">||</button><button type="button" class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
         <div class="bar" id="bar">
           <button class="ibtn" id="plus" title="Attach or add embed" data-ic="addc"></button>
           <input type="file" id="filein" multiple hidden>
@@ -138,6 +140,7 @@
 
 <div class="ov" id="mSenderProfiles"><div class="dlg"><h2>Sender profiles</h2><div class="hint">Save combinations of display name and avatar, then switch between them instantly. These are separate from workspace profiles.</div><div id="senderprofilelist"></div><div class="acts"><button class="ghost" id="senderprofilesave">Save current identity</button><button class="ghost" id="senderprofileavatar">Manage avatars</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
 <div class="ov" id="mProfiles"><div class="dlg"><h2>Profiles</h2><div class="hint">Each profile has its own saved webhook list, selected webhook, avatar and sender name. Discord tokens stay in tab memory and are not saved in profiles.</div><div id="profilelist"></div><div class="acts"><button class="ghost" id="profilecreate">New profile</button><button class="ghost" id="profilerename">Rename current</button><button class="ghost danger" id="profiledelete">Delete current</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
+<section id="activityPanel" aria-label="Send diagnostics"><div class="activity-head"><span>Send diagnostics</span><button class="ghost" id="activityClear">Clear</button></div><div id="activityItems"></div></section>
 <div class="ov" id="mSettings"><div class="dlg">
   <h2>Settings</h2>
   <label>EMOJI</label>

@@ -212,14 +212,14 @@ test('animated emoji playback toggle refreshes picker emoji sources', async ({ p
   await page.reload();
   await page.locator('#emojibtn').click();
   const animated = page.locator('#grid .eg img.anim').first();
-  await expect(animated).toHaveAttribute('data-src', /\\.gif\\?/);
+  await expect.poll(() => animated.getAttribute('data-src')).toContain('.gif?');
 
   await page.evaluate(() => {
     const toggle = document.querySelector('#animtoggle');
     toggle.checked = false;
     toggle.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await expect(page.locator('#grid .eg img.anim').first()).toHaveAttribute('data-src', /\\.webp\\?/);
+  await expect.poll(() => page.locator('#grid .eg img.anim').first().getAttribute('data-src')).toContain('.webp?');
 });
 
 test('server navigation remains available when emoji search has no matches', async ({ page }) => {

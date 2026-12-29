@@ -33,7 +33,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - run: npx playwright install --with-deps chromium webkit
+      - name: Install Chromium and WebKit browsers
+        run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
       - name: Upload browser test diagnostics
         if: always()

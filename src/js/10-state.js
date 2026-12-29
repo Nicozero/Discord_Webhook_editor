@@ -19,7 +19,13 @@ if(Array.isArray(store.emojiCache))groups.push(...store.emojiCache);
 let pending=[],tab='uni',embedOn=false;
 const curWh=()=>store.webhooks[store.wh];
 const curAv=()=>store.avatars[store.av]||DEFAULT_AV;
-const WH_RE=/^https:\/\/(\w+\.)?discord(app)?\.com\/api(\/v\d+)?\/webhooks\/\d+\/[\w-]+/;
+function validWebhookUrl(value){
+  if(typeof value!=='string'||value.length>300)return false;
+  try{
+    const u=new URL(value);
+    return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/^(?:[a-z0-9-]+\.)?discord(?:app)?\.com$/i.test(u.hostname)&&/^\/api(?:\/v\d+)?\/webhooks\/\d+\/[\w-]+\/?$/.test(u.pathname)&&!u.search&&!u.hash;
+  }catch(e){return false}
+}
 
 async function api(path,a){
   const maxRateLimitRetries=3;

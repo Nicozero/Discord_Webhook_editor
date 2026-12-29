@@ -81,7 +81,11 @@ function grow(){}
 function fragFromText(t){
   const f=document.createDocumentFragment(),re=/<(a?):(\w+):(\d+)>/g;let last=0,m;
   while((m=re.exec(t))){if(m.index>last)f.append(t.slice(last,m.index));
-    f.append(el('img',{class:'emoji',src:emojiSrc(m[3],!!m[1],32),alt:':'+m[2]+':',title:':'+m[2]+':','data-code':m[0],draggable:'false'}));last=re.lastIndex}
+    const id=m[3],name=m[2],animated=!!m[1],code=m[0];
+    const img=el('img',{class:'emoji',src:emojiSrc(id,animated,32),alt:':'+name+':',title:':'+name+':','data-code':code,draggable:'false'});
+    img.dataset.emojiId=id;img.dataset.animated=animated?'1':'0';img.dataset.emojiSize='32';
+    img.onerror=()=>{if(animated&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(id,32)}else img.replaceWith(document.createTextNode(':'+name+':'))};
+    f.append(img);last=re.lastIndex}
   if(last<t.length)f.append(t.slice(last));return f;
 }
 function getText(){
@@ -207,7 +211,7 @@ function setPreview(it){
   if(!it){p.append(el('span',{class:'big',text:'\u{1F642}'}),el('span',{text:'Pick an emoji (hold Shift to keep this open)'}));return}
   if(it.k==='t'){p.textContent=it.text;return}
   if(it.k==='s'){p.append(el('img',{src:stickerUrl(it,64),alt:''}),el('b',{text:it.name}),it.guild?el('span',{text:it.guild}):'');return}
-  if(it.k==='c')p.append(el('img',{src:emojiUrl(it,64),alt:''}),el('b',{text:':'+it.name+':'}),it.guild?el('span',{text:it.guild}):'');
+  if(it.k==='c')p.append(el('img',{src:store.anim&&it.animated?emojiUrl(it,64):staticEmojiUrl(it,64),alt:''}),el('b',{text:':'+it.name+':'}),it.guild?el('span',{text:it.guild}):'');
   else p.append(el('span',{class:'big',text:it.c}),it.n?el('b',{text:':'+it.n.replace(/ /g,'_')+':'}):'');
 }
 function pick(it,e){
@@ -239,6 +243,14 @@ const imgCache=(()=>{
   return{url,clear:()=>idb('readwrite',s=>s.clear()).then(()=>mem.clear())};
 })();
 function loadImg(i){const u=i.dataset.src;if(!u)return;if(i.dataset.raw){i.src=u;return}imgCache.url(u).then(x=>{i.src=x})}
+function refreshEmojiPlayback(){
+  document.querySelectorAll('img.emoji[data-code]').forEach(img=>{
+    const m=/^<(a?):(\w+):(\d+)>$/.exec(img.dataset.code||'');if(!m)return;
+    const size=img.classList.contains('jumbo')?64:32;
+    img.dataset.fb='';img.src=emojiSrc(m[3],!!m[1],size);
+  });
+  renderPicker();
+}
 function hideToneMenu(){const m=$('tonemenu');m.classList.remove('open');toneMenuFor=null}
 function showToneMenu(cell,it){
   if(toneMenuFor===cell)return;toneMenuFor=cell;
@@ -256,21 +268,26 @@ function bindToneMenu(n,it){
   ['touchend','touchmove','touchcancel'].forEach(ev=>n.addEventListener(ev,()=>{if(t){clearTimeout(t);t=null}},{passive:true}));
   n.addEventListener('contextmenu',e=>{e.preventDefault();n._lp=false;showToneMenu(n,it)});
 }
+function staticEmojiUrl(it,size=32){return `https://cdn.discordapp.com/emojis/${it.id}.webp?size=${size}&animated=false`}
 function makeCell(it){
   let n;
   if(it.k==='u'){n=el('span',{text:it.c});if(it.b&&toneBase(it.b))bindToneMenu(n,it)}
   else{
     n=el('img',{alt:'',decoding:'async',class:it.animated?'anim':''});
-    const live=store.anim&&it.animated;
-    n.dataset.src=live?emojiUrl(it,32):thumbUrl(it);if(live)n.dataset.raw='1';
-    n.dataset.fb=emojiUrl(it,32);
+    const live=!!(store.anim&&it.animated),fallback=staticEmojiUrl(it,32);
+    n.dataset.src=live?emojiUrl(it,32):fallback;
+    n.dataset.fb=fallback;
+    if(live)n.dataset.raw='1';
     n.onload=()=>n.classList.add('ld');
-    n.onerror=()=>{if(n.src!==n.dataset.fb)n.src=n.dataset.fb};
+    n.onerror=()=>{
+      if(n.dataset.fallbackTried)return;
+      n.dataset.fallbackTried='1';
+      if(live&&n.src!==fallback){n.dataset.raw='1';n.src=fallback}
+    };
     pio.observe(n);
   }
   n.onclick=e=>{if(n._lp){n._lp=false;return}hideToneMenu();$('tones').classList.remove('open');pick(it,e)};
-  n.onmouseenter=()=>{if(pkScrolling)return;setPreview(it);if(it.animated&&!store.anim)n.src=emojiUrl(it,32)};
-  n.onmouseleave=()=>{if(it.animated&&!store.anim)n.src=thumbUrl(it)};
+  n.onmouseenter=()=>{if(!pkScrolling)setPreview(it)};
   return n;
 }
 function fillBox(box){
@@ -293,7 +310,7 @@ function renderPicker(){
   groups.forEach(g=>{
     let items=g.emojis.filter(e=>!q||e.name.toLowerCase().includes(q)).map(e=>({k:'c',...e,guild:g.name}));
     items=[...items.filter(e=>!e.animated),...items.filter(e=>e.animated)];
-    if(items.length)secs.push({name:g.name,icon:g.icon,letter:g.name.trim().charAt(0).toUpperCase(),items,srv:true});
+    if(items.length||q)secs.push({name:g.name,icon:g.icon,letter:g.name.trim().charAt(0).toUpperCase(),items,srv:true});
   });
   loadUni().forEach(c=>{
     const whole=q&&c.name.toLowerCase().includes(q),list=(!q||whole)?c.list:c.list.filter(x=>x.n.includes(q));
@@ -304,7 +321,7 @@ function renderPicker(){
   secs.forEach(sc=>{
     if(!sepDone&&sc.kind==='u'&&btns.length){rail.append(el('hr'));sepDone=true}
     const sec=el('div',{}),h=el('div',{class:'gh'}),arrow=icon('down');h.append(arrow);if(sc.icon)h.append(el('img',{src:sc.icon,alt:''}));h.append(sc.name);sec.append(h);
-    const box=el('div',{class:'eg'});box._sc=sc;box.style.minHeight=Math.ceil(sc.items.length/cols)*chh+'px';
+    const box=el('div',{class:'eg'});box._sc=sc;box.style.minHeight=Math.ceil(sc.items.length/cols)*chh+'px';if(!sc.items.length)box.append(el('p',{class:'hint',style:'padding:8px 4px',text:'No matching emoji in this server.'}));
     h.onclick=()=>{box.hidden=!box.hidden;arrow.innerHTML=box.hidden?SV.right:SV.down};
     sec.append(box);grid.append(sec);els.push(sec);sio.observe(box);
     const b=el('button',{title:sc.name,class:sc.srv?(sc.icon?'':'letter'):'cat'});
@@ -382,9 +399,8 @@ function togglePicker(force){
 $('emojibtn').onclick=e=>{e.stopPropagation();emojiTarget=(activeField&&activeField.isConnected&&activeField.offsetParent)?activeField:null;togglePicker(false)};
 msg.addEventListener('focus',()=>{emojiTarget=null});
 let pkExpanded=false;
-const pkPanelOpen=()=>!!document.querySelector('.xpanel.open,#embpanel.open');
 const pkVh=()=>document.documentElement.clientHeight||window.innerHeight;
-const pkMin=()=>Math.round(pkVh()*(pkPanelOpen()?.38:.52)),pkMax=()=>Math.round(pkVh()*.86);
+const pkMin=()=>Math.round(pkVh()*.52),pkMax=()=>Math.round(pkVh()*.86);
 function pkApply(h,smooth){
   const pk=$('picker');document.documentElement.style.setProperty('--picker-height',h+'px');pk.style.transition=smooth?'height .26s cubic-bezier(.2,.8,.2,1)':'none';pk.style.height=h+'px';
   if(smooth)setTimeout(()=>{pk.style.transition=''},300);

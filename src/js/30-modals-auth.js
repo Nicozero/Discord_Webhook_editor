@@ -6,7 +6,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
 /* webhooks */
 $('whgo').onclick=async()=>{
   const url=$('whurl').value.trim().split('?')[0],st=$('whstat');st.style.color='';
-  if(!WH_RE.test(url)){st.style.color='var(--red)';st.textContent='That does not look like a Discord webhook URL.';return}
+  if(!validWebhookUrl(url)){st.style.color='var(--red)';st.textContent='That does not look like a Discord webhook URL.';return}
   if(store.webhooks.some(w=>w.url===url)){st.style.color='var(--red)';st.textContent='This webhook is already saved.';return}
   $('whgo').disabled=true;st.textContent='Reading webhook\u2026';
   const w={url};await resolveWebhook(w);
@@ -221,7 +221,7 @@ $('logbtn').onclick=e=>{e.stopPropagation();$('activityPanel').classList.toggle(
 $('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem('whsender_send_diagnostics')}catch(e){}renderActivity()};
 document.addEventListener('pointerdown',e=>{const panel=$('activityPanel'),button=$('logbtn');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!button.contains(e.target))panel.classList.remove('open')});
 
-$('animtoggle').onchange=e=>{store.anim=e.target.checked;save();renderPicker()};
+$('animtoggle').onchange=e=>{store.anim=e.target.checked;save();refreshEmojiPlayback()};
 $('tokbtn').addEventListener('click',()=>closeM('mSettings'));
 function moveWh(i,d){
   const j=i+d;if(j<0||j>=store.webhooks.length)return;

@@ -27,13 +27,14 @@ assert.ok(html.includes('id="whsearch"'));
 assert.ok(html.includes('No webhooks match this search'));
 assert.match(html, /schemaVersion:1/);
 assert.match(html, /function validWebhookUrl/);
+assert.match(html, /if\(!validWebhookUrl\(url\)\)/, 'manual webhook entry must use the strict validator');
+assert.doesNotMatch(html, /const WH_RE=/, 'permissive webhook matcher must not return');
 assert.match(html, /store\.webhooks\.some\(x=>x\.url===w\.url\)/);
 assert.doesNotMatch(html, /localStorage\.setItem\([^)]*(?:auth|rawTok|token)/i);
 
-const start = html.indexOf('function validWebhookUrl');
-const end = html.indexOf('function safeBackupTemplate', start);
-assert.ok(start >= 0 && end > start, 'webhook validator must exist');
-const validatorSource = html.slice(start, end);
+const validatorMatch = /function validWebhookUrl\(value\)\{\n[\s\S]*?\n\}/.exec(html);
+assert.ok(validatorMatch, 'webhook validator must exist');
+const validatorSource = validatorMatch[0];
 const context = { URL };
 vm.runInNewContext(validatorSource + ';globalThis.validWebhookUrl=validWebhookUrl;', context);
 const valid = context.validWebhookUrl;
@@ -43,6 +44,8 @@ assert.equal(valid('http://discord.com/api/webhooks/123456/token'), false);
 assert.equal(valid('https://discord.com.attacker.example/api/webhooks/123456/token'), false);
 assert.equal(valid('https://discord.com/api/webhooks/123456/token?x=1'), false);
 assert.equal(valid('https://discord.com/api/webhooks/123456/token/extra'), false);
+assert.equal(valid('https://discord.com:8443/api/webhooks/123456/token'), false);
+assert.equal(valid('https://attacker@discord.com/api/webhooks/123456/token'), false);
 
 
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');

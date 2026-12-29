@@ -196,3 +196,100 @@ test('attachment menu keeps icons and descriptions after opening an editor', asy
   await expect(item.locator('b')).toHaveText('Hide buttons');
   await expect(item.locator('small')).toHaveText('Add link buttons to your message');
 });
+
+test('animated emoji playback toggle refreshes picker emoji sources', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('whsender2', JSON.stringify({
+      anim: true,
+      emojiCache: [{
+        gid: 'test-guild',
+        name: 'Playback Test Server',
+        emojis: [{ id: '123456789012345678', name: 'wave', animated: true }],
+        stickers: []
+      }]
+    }));
+  });
+  await page.reload();
+  await page.locator('#emojibtn').click();
+  const animated = page.locator('#grid .eg img.anim').first();
+  await expect.poll(() => animated.getAttribute('data-src')).toContain('.gif?');
+
+  await page.evaluate(() => {
+    const toggle = document.querySelector('#animtoggle');
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect.poll(() => page.locator('#grid .eg img.anim').first().getAttribute('data-src')).toContain('.webp?');
+});
+
+test('server navigation remains available when emoji search has no matches', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('whsender2', JSON.stringify({
+      emojiCache: [{
+        gid: 'test-guild',
+        name: 'Search Test Server',
+        emojis: [{ id: '123456789012345678', name: 'wave', animated: false }],
+        stickers: []
+      }]
+    }));
+  });
+  await page.reload();
+  await page.locator('#emojibtn').click();
+  await expect(page.locator('#prail button[title="Search Test Server"]')).toBeVisible();
+  await page.locator('#search').fill('no-such-emoji');
+  await expect(page.locator('#prail button[title="Search Test Server"]')).toBeVisible();
+  await expect(page.locator('#grid')).toContainText('No matching emoji in this server.');
+});
+
+test('mobile emoji picker keeps the same height from composer and editor entry points', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.locator('#emojibtn').click();
+  const picker = page.locator('#picker');
+  await expect(picker).toBeVisible();
+  const composerHeight = await picker.evaluate(node => Math.round(node.getBoundingClientRect().height));
+
+  await page.locator('#mainpane > header').click();
+  await expect(picker).not.toHaveClass(/open/);
+  await page.locator('#plus').click();
+  await page.locator('#mpoll').click();
+  await page.locator('#p_ans .eslotbtn').first().click();
+  await expect(picker).toBeVisible();
+  const editorHeight = await picker.evaluate(node => Math.round(node.getBoundingClientRect().height));
+  expect(editorHeight).toBe(composerHeight);
+});
+
+
+
+test('user-token connection loads servers without persisting the token', async ({ page }) => {
+  const authHeaders = [];
+  await page.route('https://discord.com/api/v10/users/@me', async route => {
+    authHeaders.push(route.request().headers().authorization);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: '42', username: 'TestUser' })
+    });
+  });
+  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+    authHeaders.push(route.request().headers().authorization);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ id: '123456789012345678', name: 'Test Server', icon: null }])
+    });
+  });
+
+  await page.locator('#setbtn').click();
+  await page.locator('#tokbtn').click();
+  await page.locator('#toktype').selectOption('user');
+  await page.locator('#tok').fill('test-user-token');
+  await page.locator('#tokgo').click();
+
+  await expect(page.locator('#tokstat')).toContainText('Signed in as TestUser');
+  await expect(page.locator('#srvlist .srow')).toHaveCount(1);
+  await expect(page.locator('#tok')).toHaveValue('');
+  expect(authHeaders).toEqual(['test-user-token', 'test-user-token']);
+  const stored = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(stored).not.toContain('test-user-token');
+});

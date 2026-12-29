@@ -1,19 +1,14 @@
 name: Deploy GitHub Pages
 
 on:
-  push:
-    branches: [main, beta]
-    paths:
-      - "index.html"
-      - "src/**"
-      - ".github/workflows/pages.yml"
   workflow_run:
     workflows: ["Validate"]
     types: [completed]
-    branches: [beta]
+    branches: [main, beta]
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -24,33 +19,82 @@ concurrency:
 
 jobs:
   deploy:
+    # A completed workflow_run is not necessarily a successful validation.
+    # Ignore failed/cancelled runs and runs originating from pull requests.
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out stable site
+      - name: Resolve validated site commits
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          latest_main="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success" and .event == "push")][0].head_sha')"
+          latest_beta="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=beta&event=push&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success" and .event == "push")][0].head_sha')"
+
+          if [[ -z "$latest_main" || "$latest_main" == "null" || -z "$latest_beta" || "$latest_beta" == "null" ]]; then
+            echo "A successfully validated main and beta commit are both required; refusing to deploy." >&2
+            exit 1
+          fi
+
+          main_sha="$latest_main"
+          beta_sha="$latest_beta"
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            if [[ "$HEAD_BRANCH" == "main" ]]; then
+              # Never let a delayed older main event roll the stable site backwards.
+              if [[ "$HEAD_SHA" != "$latest_main" ]]; then
+                echo "A newer successful main validation exists; skipping this stale deployment."
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              main_sha="$HEAD_SHA"
+            elif [[ "$HEAD_BRANCH" == "beta" ]]; then
+              # Never let a delayed older beta event roll the beta site backwards.
+              if [[ "$HEAD_SHA" != "$latest_beta" ]]; then
+                echo "A newer successful beta validation exists; skipping this stale deployment."
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              beta_sha="$HEAD_SHA"
+            fi
+          fi
+
+          echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
+          echo "beta_sha=$beta_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Check out validated stable site
+        if: steps.resolve.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ steps.resolve.outputs.main_sha }}
           path: site
 
-      - name: Check out beta site
+      - name: Check out validated beta site
+        if: steps.resolve.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
-          ref: beta
+          ref: ${{ steps.resolve.outputs.beta_sha }}
           path: site/beta
 
       - name: Configure Pages
+        if: steps.resolve.outputs.skip != 'true'
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
       - name: Upload site
+        if: steps.resolve.outputs.skip != 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
       - name: Deploy site
+        if: steps.resolve.outputs.skip != 'true'
         id: deployment
         uses: actions/deploy-pages@v4

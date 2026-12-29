@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-// Chromium touch emulation can verify DOM focus transitions, but cannot prove
-// that a native iOS/Android soft keyboard remains visible.
+// This suite runs in Chromium touch emulation and the WebKit iPhone-profile project.
+// Neither environment can prove that a native iOS/Android soft keyboard stays visible.
 test.describe('mobile editor focus stability', () => {
   test.use({
     viewport: { width: 390, height: 844 },

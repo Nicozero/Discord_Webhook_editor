@@ -79,9 +79,12 @@ document.addEventListener('cut',e=>copyOut(e,true));
 const msg=$('message');
 function grow(){}
 function fragFromText(t){
-  const f=document.createDocumentFragment(),re=/<(a?):(\w+):(\d+)>/g;let last=0,m;
+  const f=document.createDocumentFragment(),re=/<(a?):(\\w+):(\\d+)>/g;let last=0,m;
   while((m=re.exec(t))){if(m.index>last)f.append(t.slice(last,m.index));
-    f.append(el('img',{class:'emoji',src:emojiSrc(m[3],!!m[1],32),alt:':'+m[2]+':',title:':'+m[2]+':','data-code':m[0],draggable:'false'}));last=re.lastIndex}
+    const img=el('img',{class:'emoji',src:emojiSrc(m[3],!!m[1],32),alt:':'+m[2]+':',title:':'+m[2]+':','data-code':m[0],draggable:'false'});
+    img.dataset.emojiId=m[3];img.dataset.animated=m[1]?'1':'0';img.dataset.emojiSize='32';
+    img.onerror=()=>{if(m[1]&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(m[3],32)}else img.replaceWith(document.createTextNode(':'+m[2]+':'))};
+    f.append(img);last=re.lastIndex}
   if(last<t.length)f.append(t.slice(last));return f;
 }
 function getText(){
@@ -239,6 +242,14 @@ const imgCache=(()=>{
   return{url,clear:()=>idb('readwrite',s=>s.clear()).then(()=>mem.clear())};
 })();
 function loadImg(i){const u=i.dataset.src;if(!u)return;if(i.dataset.raw){i.src=u;return}imgCache.url(u).then(x=>{i.src=x})}
+function refreshEmojiPlayback(){
+  document.querySelectorAll('img.emoji[data-code]').forEach(img=>{
+    const m=/^<(a?):(\\w+):(\\d+)>$/.exec(img.dataset.code||'');if(!m)return;
+    const size=img.classList.contains('jumbo')?64:32;
+    img.dataset.fb='';img.src=emojiSrc(m[3],!!m[1],size);
+  });
+  renderPicker();
+}
 function hideToneMenu(){const m=$('tonemenu');m.classList.remove('open');toneMenuFor=null}
 function showToneMenu(cell,it){
   if(toneMenuFor===cell)return;toneMenuFor=cell;

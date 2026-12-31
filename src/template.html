@@ -232,7 +232,7 @@
   <label>TOKEN TYPE</label>
   <select id="toktype"><option value="auto">Detect automatically</option><option value="bot">Bot token</option><option value="user">User token</option></select>
   <label>TOKEN</label><input type="password" id="tok" autocomplete="off" placeholder="Paste token">
-  <div class="hint">Tokens are never saved to browser storage or backups. A connected token stays in this tab memory until you press Forget token or close the tab. Bot tokens only see servers the bot has joined. User-token support is retained, but user-account automation is not an officially supported Discord bot integration and may put the account at risk. Use a bot token where possible.</div>
+  <div class="hint">User tokens are never saved to browser storage or backups. Bot tokens stay in this browser session by default; use Remember me to keep a bot token on this device. Bot tokens only see servers the bot has joined. User-token support is retained, but user-account automation is not an officially supported Discord bot integration and may put the account at risk. Use a bot token where possible.</div>
   <div id="srvbox" hidden>
     <label>SERVERS TO LOAD <span id="srvcount"></span></label>
     <div class="row"><input type="text" id="srvsearch" placeholder="Filter servers" autocomplete="off"><button class="ghost" id="srvall">All</button><button class="ghost" id="srvnone">None</button></div>

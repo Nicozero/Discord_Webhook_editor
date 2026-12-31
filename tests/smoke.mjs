@@ -35,7 +35,7 @@ assert.match(html, /whsender_bot_token_session/);
 assert.match(html, /whsender_bot_token_remembered/);
 assert.match(html, /sessionStorage\.setItem\(SESSION_KEY,rawTok\)/);
 assert.match(html, /localStorage\.setItem\(REMEMBER_KEY,rawTok\)/);
-assert.match(html, /if\(botReady\(\)\)persistBotToken/);
+assert.match(html, /if\(botReady\(\)\)\{persistBotToken/);
 assert.match(html, /Channel chat history/);
 assert.match(html, /Read Message History permissions/);
 assert.match(html, /flags:32768/);

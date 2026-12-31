@@ -2706,7 +2706,7 @@ $('impfile').onchange=async e=>{
   chatActions.append(button('Close',()=>chat.wrap.classList.remove('open')),olderButton,loadButton);
   const chatOpen=()=>{chatChannel.value=selectedChannel()||chatChannel.value;chat.wrap.classList.add('open');if(!botReady())chatStatus.textContent='Connect a bot token to retrieve channel history.'};
   const header=$('logbtn').parentElement;
-  const chatHeader=button('Chat history',chatOpen);chatHeader.title='Retrieve channel message history';header.insertBefore(chatHeader,$('logbtn'));
+  const chatHeader=button('Chat',chatOpen);chatHeader.title='Retrieve channel message history';header.insertBefore(chatHeader,$('logbtn'));
 
   const v2=overlay('proto-v2','Components V2 message','Prototype builder. Sends a Components V2 message to the selected channel using the bot REST API.');
   const v2Channel=channelInput(v2.dlg,'CHANNEL ID',selectedChannel());
@@ -2755,7 +2755,7 @@ $('impfile').onchange=async e=>{
   });
   v2Actions.append(button('Close',()=>v2.wrap.classList.remove('open')),sendV2);v2.dlg.append(v2Actions);
   const v2Open=()=>{v2Channel.value=selectedChannel()||v2Channel.value;v2.wrap.classList.add('open');updatePreview();if(!botReady())v2Status.textContent='Connect a bot token to send Components V2 messages.'};
-  const v2Header=button('Components V2',v2Open);v2Header.title='Open Components V2 prototype builder';header.insertBefore(v2Header,$('logbtn'));
+  const v2Header=button('V2',v2Open);v2Header.title='Open Components V2 prototype builder';header.insertBefore(v2Header,$('logbtn'));
 
   if(!botReady())$('upsub').textContent='Webhook mode · connect a bot for chat history and Components V2';
   else $('upsub').textContent='Bot connected · chat history and Components V2 available';

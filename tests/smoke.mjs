@@ -30,7 +30,7 @@ assert.match(html, /function validWebhookUrl/);
 assert.match(html, /if\(!validWebhookUrl\(url\)\)/, 'manual webhook entry must use the strict validator');
 assert.doesNotMatch(html, /const WH_RE=/, 'permissive webhook matcher must not return');
 assert.match(html, /store\.webhooks\.some\(x=>x\.url===w\.url\)/);
-assert.doesNotMatch(html, /localStorage\.setItem\([^)]*(?:auth|rawTok|token)/i);
+assert.doesNotMatch(html, /localStorage\.setItem\([^)]*(?:auth|rawTok|token)/i);\nassert.match(html, /whsender_bot_token_session/);\nassert.match(html, /whsender_bot_token_remembered/);\nassert.match(html, /sessionStorage\\.setItem\\(SESSION_KEY,rawTok\\)/);\nassert.match(html, /localStorage\\.setItem\\(REMEMBER_KEY,rawTok\\)/);\nassert.match(html, /if\\(botReady\\(\\)\\)persistBotToken/);\nassert.match(html, /Channel chat history/);\nassert.match(html, /Read Message History permissions/);\nassert.match(html, /flags:32768/);\nassert.match(html, /type:17,components/);\nassert.match(html, /type:10,content/);
 
 const validatorMatch = /function validWebhookUrl\(value\)\{\n[\s\S]*?\n\}/.exec(html);
 assert.ok(validatorMatch, 'webhook validator must exist');

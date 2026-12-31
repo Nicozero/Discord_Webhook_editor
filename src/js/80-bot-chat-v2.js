@@ -50,7 +50,7 @@
   const chatStatus=addStatus(chat.dlg);
   const chatActions=document.createElement('div');chatActions.className='proto-actions';chat.dlg.append(chatActions);
   let beforeId='',activeChannel='',loading=false;
-  const renderChatMessages=items=>items.slice().reverse().forEach(m=>{
+  const renderChatMessages=(items,prepend=false)=>{const fragment=document.createDocumentFragment();items.slice().reverse().forEach(m=>{
     const row=document.createElement('article');row.className='proto-message';
     const avatar=document.createElement('img');avatar.alt='';avatar.loading='lazy';
     const av=m.author&&m.author.avatar;
@@ -60,8 +60,8 @@
     head.append(name,time);body.append(head);
     const content=document.createElement('p');content.textContent=m.content||((m.attachments||[]).length?'[Attachment]':'[No readable message content]');body.append(content);
     (m.attachments||[]).forEach(a=>{const link=document.createElement('a');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='📎 '+(a.filename||'Attachment');link.style.display='block';link.style.fontSize='12px';body.append(link)});
-    row.append(avatar,body);chatMessages.append(row);
-  });
+    row.append(avatar,body);fragment.append(row);
+  });if(prepend)chatMessages.insertBefore(fragment,chatMessages.firstChild);else chatMessages.append(fragment)};
   const olderButton=button('Load older messages',()=>fetchHistory(true));olderButton.hidden=true;
   const fetchHistory=async older=>{
     if(loading)return;
@@ -74,7 +74,7 @@
       const messages=await api(query,auth);
       if(!Array.isArray(messages))throw new Error('Discord returned an unexpected message list.');
       if(!older){chatMessages.replaceChildren();activeChannel=id;beforeId=''}
-      if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages);chatStatus.textContent='Loaded '+messages.length+' messages.'}
+      if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages,older);chatStatus.textContent='Loaded '+messages.length+' messages.'}
       else chatStatus.textContent=older?'No older messages found.':'No messages returned. Check channel permissions and Message Content Intent.';
       olderButton.hidden=messages.length<50;
     }catch(e){chatStatus.textContent=errMsg(e)}
@@ -124,7 +124,7 @@
     if(!components.some(c=>c.type===10)){v2Status.textContent='Add at least one non-empty Text Display.';return}
     const url=linkUrl.value.trim(),label=linkText.value.trim();
     if(url||label){if(!url||!label||!/^https:\/\/\S+$/i.test(url)){v2Status.textContent='For a link button, provide both a label and an HTTPS URL.';return}components.push({type:1,components:[{type:2,style:5,label,url}]})}
-    if(components.length>40){v2Status.textContent='Discord allows at most 40 total components.';return}
+    const textTotal=blockRows.reduce((n,row)=>n+(row.dataset.separator?0:row.querySelector('textarea').value.length),0);if(textTotal>4000){v2Status.textContent='Text Display content is limited to 4,000 combined characters.';return}if(components.length>10){v2Status.textContent='This prototype uses one Container, which supports up to 10 child components.';return}
     const payload={flags:32768,components:[{type:17,components}]};
     sendV2.disabled=true;v2Status.textContent='Sending…';
     try{await restJson('POST','/channels/'+channel+'/messages',payload,auth,false);v2Status.textContent='Components V2 message sent.'}

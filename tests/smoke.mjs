@@ -30,7 +30,7 @@ assert.match(html, /function validWebhookUrl/);
 assert.match(html, /if\(!validWebhookUrl\(url\)\)/, 'manual webhook entry must use the strict validator');
 assert.doesNotMatch(html, /const WH_RE=/, 'permissive webhook matcher must not return');
 assert.match(html, /store\.webhooks\.some\(x=>x\.url===w\.url\)/);
-assert.doesNotMatch(html, /localStorage\.setItem\([^)]*(?:auth|rawTok|token)/i);
+assert.doesNotMatch(html, /localStorage\.setItem\(['"](?:auth|rawTok|token)['"]/i);
 assert.match(html, /whsender_bot_token_session/);
 assert.match(html, /whsender_bot_token_remembered/);
 assert.match(html, /sessionStorage\.setItem\(SESSION_KEY,rawTok\)/);

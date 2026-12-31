@@ -2660,9 +2660,8 @@ $('impfile').onchange=async e=>{
   try{rememberBox.checked=!!localStorage.getItem(REMEMBER_KEY)}catch(e){}
   const rememberText=document.createElement('span');rememberText.textContent='Remember bot token on this device';
   rememberWrap.append(rememberBox,rememberText);$('tok').insertAdjacentElement('afterend',rememberWrap);
-  const tokenHint=document.createElement('div');tokenHint.className='hint';tokenHint.textContent='By default, bot tokens stay in this browser session only. Remember me stores the bot token in this browser’s local storage. User tokens are never persisted.';
-  rememberWrap.insertAdjacentElement('afterend',tokenHint);
-  $('tokgo').onclick=async()=>{if(typeof oldTokGo==='function')await oldTokGo();if(botReady())persistBotToken(rememberBox.checked);else if(auth)clearStoredBotToken()};
+  const syncRemember=()=>{rememberWrap.hidden=$('toktype').value==='user'};$('toktype').addEventListener('change',syncRemember);syncRemember();
+  $('tokgo').onclick=async()=>{if(typeof oldTokGo==='function')await oldTokGo();if(botReady()){persistBotToken(rememberBox.checked);$('upsub').textContent='Bot connected · chat history and Components V2 available'}else if(auth){clearStoredBotToken();$('upsub').textContent='User token connected · bot chat prototype unavailable'}};
   const oldForget=$('tokforget').onclick;
   $('tokforget').onclick=()=>{clearStoredBotToken();if(typeof oldForget==='function')oldForget()};
   if(savedBotToken)$('tokstat').textContent='Bot token restored from '+(function(){try{return localStorage.getItem(REMEMBER_KEY)?'Remember me':'this browser session'}catch(e){return 'browser storage'}})()+'. Reconnect to refresh the server list.';

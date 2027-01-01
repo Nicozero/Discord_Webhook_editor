@@ -185,7 +185,6 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await page.locator('#mToken [data-close]').click();
 
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
-  await expect(page.locator('#chatMessages')).toContainText('Historical message');
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);

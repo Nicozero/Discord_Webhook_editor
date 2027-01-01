@@ -202,7 +202,7 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await page.locator('#message').fill('');
   await expect(page.locator('#preview')).toBeHidden();
   await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
-  await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
+  await expect(page.locator('#chatMessages .chat-badge.app').first()).toHaveText('APP');
   await expect(page.locator('#chatMessages .chat-badge.app').first()).toHaveCSS('background-color', 'rgb(78, 80, 88)');
   await expect(page.locator('#chatMessages .chat-badge.app').nth(1)).toHaveCSS('background-color', 'rgb(36, 128, 70)');
   await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCount(0);

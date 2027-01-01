@@ -3065,10 +3065,11 @@ $('impfile').onchange=async e=>{
     current.onerror=()=>{if(generation===connectionGeneration&&!stopped)status.textContent='Gateway network error; waiting for reconnect…'};
     current.onclose=event=>{
       if(generation!==connectionGeneration||stopped)return;
+      const lastHeartbeatInterval=heartbeatInterval;
       clearHeartbeat();connecting=false;
       if(reconnectTimer)return;
       const code=event.code;
-      const closeDetails={transport:'websocket',gatewayCloseCode:code,reason:event.reason||'',stage:gatewayStage,connectionDurationMs:connectionOpenedAt?Date.now()-connectionOpenedAt:null,heartbeatIntervalMs:heartbeatInterval||null,wasClean:event.wasClean,reconnectAttempt};
+      const closeDetails={transport:'websocket',gatewayCloseCode:code,reason:event.reason||'',stage:gatewayStage,connectionDurationMs:connectionOpenedAt?Date.now()-connectionOpenedAt:null,heartbeatIntervalMs:lastHeartbeatInterval||null,wasClean:event.wasClean,reconnectAttempt};
       gatewayStage='closed';
       if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.',closeDetails);return}
       if(code===4010||code===4011||code===4012||code===4013||code===4014){

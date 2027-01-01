@@ -126,50 +126,67 @@ $('tokload').onclick=async()=>{
   if(!picked.length){st.style.color='var(--red)';st.textContent='Tick at least one server.';return}
   store.selGuilds=[...sel];save();
   btn.disabled=true;$('tokgo').disabled=true;st.style.color='';
-  const fresh=[];let total=0,failed=0,chFailed=0,done=0;const codes={};restBlocked=false;
+  const fresh=[];let total=0,failed=0,chFailed=0,done=0;const codes={};
   const order={};serverList.forEach((g,i)=>order[g.id]=i);
-  const queue=picked.slice();
+  const selectedIds=new Set(picked.map(g=>g.id));
+  const webhookGuilds=new Set(store.webhooks.map(w=>w.guildId));
+  let gatewayById=new Map();
+  try{
+    st.textContent='Loading guild data from Discord Gateway…';
+    const guilds=await gatewayGuilds(rawTok,auth.startsWith('Bot '));
+    gatewayById=new Map(guilds.map(g=>[g.id,g]));
+    guilds.forEach(g=>{
+      if(selectedIds.has(g.id)||webhookGuilds.has(g.id))(g.channels||[]).forEach(c=>{store.ccache[c.id]=c.name});
+      if(!selectedIds.has(g.id))return;
+      const icon=g.icon?'https://cdn.discordapp.com/icons/'+g.id+'/'+g.icon+'.png?size=32':null;
+      const emojis=(g.emojis||[]).filter(e=>e.available!==false).map(e=>({id:e.id,name:e.name,animated:!!e.animated}));
+      const stickers=(g.stickers||[]).map(x=>({id:x.id,name:x.name,fmt:x.format_type}));
+      const selected=picked.find(s=>s.id===g.id);
+      fresh.push({gid:g.id,name:g.name||(selected&&selected.name)||'Unknown server',icon:icon||(selected&&selected.icon)||null,emojis,stickers});
+      total+=emojis.length;
+    });
+  }catch(e){
+    codes['gateway: '+(e&&e.message||'unavailable')]=1;
+  }
+  const missing=picked.filter(g=>!gatewayById.has(g.id));
+  const queue=missing.slice();
   const worker=async()=>{
     while(queue.length){
       const g=queue.shift();
-      try{const chs=await api(`/guilds/${g.id}/channels`,auth);chs.forEach(c=>store.ccache[c.id]=c.name)}catch(e){chFailed++}
       try{
-        let list,stk=null;
-        try{list=await api(`/guilds/${g.id}/emojis`,auth)}
-        catch(e1){if(e1.net)throw e1;const full=await api(`/guilds/${g.id}`,auth);list=full.emojis||[];stk=full.stickers||[]}
-        if(stk===null){try{stk=await api(`/guilds/${g.id}/stickers`,auth)}catch(e2){stk=[]}}
-        const stickers=stk.map(x=>({id:x.id,name:x.name,fmt:x.format_type}));
-        if(list.length||stickers.length){fresh.push({gid:g.id,name:g.name,icon:g.icon,emojis:list.filter(e=>e.available!==false).map(e=>({id:e.id,name:e.name,animated:!!e.animated})),stickers});total+=list.length}
-      }catch(e){failed++;const k=e.net?'network':(e.status||e.message);codes[k]=(codes[k]||0)+1}
-      done++;st.textContent=`Loaded ${done} of ${picked.length} servers\u2026`;
+        const channels=await api('/guilds/'+g.id+'/channels',auth);
+        channels.forEach(c=>store.ccache[c.id]=c.name);
+      }catch(e){chFailed++}
+      try{
+        let emojis,stickers=null;
+        try{emojis=await api('/guilds/'+g.id+'/emojis',auth)}
+        catch(e1){if(e1.net)throw e1;const full=await api('/guilds/'+g.id,auth);emojis=full.emojis||[];stickers=full.stickers||[]}
+        if(stickers===null){try{stickers=await api('/guilds/'+g.id+'/stickers',auth)}catch(e2){stickers=[]}}
+        const normalizedEmojis=emojis.filter(e=>e.available!==false).map(e=>({id:e.id,name:e.name,animated:!!e.animated}));
+        const normalizedStickers=stickers.map(x=>({id:x.id,name:x.name,fmt:x.format_type}));
+        fresh.push({gid:g.id,name:g.name,icon:g.icon,emojis:normalizedEmojis,stickers:normalizedStickers});
+        total+=normalizedEmojis.length;
+      }catch(e){
+        failed++;const key=e.net?'network':(e.status||e.message);codes[key]=(codes[key]||0)+1;
+      }
+      done++;st.textContent='Gateway supplied '+gatewayById.size+' guilds; REST fallback loaded '+done+' of '+missing.length+' remaining…';
     }
   };
   try{
-    await Promise.all([worker(),worker(),worker(),worker()]);
-    if(failed===picked.length||chFailed===picked.length){
-      st.textContent='The browser blocked the server requests. Trying the Discord gateway\u2026';
-      try{
-        const gl=await gatewayGuilds(rawTok,auth.startsWith('Bot '));
-        const whG=new Set(store.webhooks.map(w=>w.guildId));
-        fresh.length=0;total=0;let got=0;
-        gl.forEach(g=>{
-          if(sel.has(g.id)||whG.has(g.id))(g.channels||[]).forEach(c=>{store.ccache[c.id]=c.name});
-          if(!sel.has(g.id))return;got++;
-          const icon=g.icon?`https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=32`:null;
-          const em=(g.emojis||[]).filter(e=>e.available!==false).map(e=>({id:e.id,name:e.name,animated:!!e.animated}));
-          const stickers=(g.stickers||[]).map(x=>({id:x.id,name:x.name,fmt:x.format_type}));
-          if(em.length||stickers.length){fresh.push({gid:g.id,name:g.name,icon,emojis:em,stickers});total+=em.length}
-        });
-        failed=Math.max(0,picked.length-got);for(const k in codes)delete codes[k];
-      }catch(e){codes['gateway: '+e.message]=1}
-    }
-    const merged=new Map(groups.map(g=>[g.gid,g]));fresh.sort((x,y)=>(order[x.gid]??0)-(order[y.gid]??0)).forEach(g=>merged.set(g.gid,g));
+    await Promise.all(Array.from({length:Math.min(4,queue.length)},worker));
+    const merged=new Map(groups.map(g=>[g.gid,g]));
+    fresh.sort((a,b)=>(order[a.gid]??0)-(order[b.gid]??0)).forEach(g=>merged.set(g.gid,g));
     groups.length=0;groups.push(...merged.values());groupsVer++;
-    st.textContent='Updating saved webhooks\u2026';
-    for(const w of store.webhooks)await resolveWebhook(w);
-    store.emojiCache=groups.slice();restBlocked=chFailed===picked.length;save();
-    st.style.color=total?'var(--green)':'var(--red)';
-    st.textContent=`Loaded ${total} emoji and ${fresh.reduce((a,g)=>a+(g.stickers||[]).filter(x=>x.fmt!==3).length,0)} stickers from ${fresh.length} of ${picked.length} selected servers (${groups.length} servers in the picker).`+(failed?` ${failed} could not be read (${Object.entries(codes).map(([k,v])=>k+(v>1?' x'+v:'')).join(', ')}).`:'');
+    st.textContent='Updating saved webhooks…';
+    for(const webhook of store.webhooks)await resolveWebhook(webhook);
+    store.emojiCache=groups.slice();
+    restBlocked=missing.length>0&&chFailed===missing.length;
+    save();
+    const stickerCount=fresh.reduce((sum,g)=>sum+(g.stickers||[]).filter(x=>x.fmt!==3).length,0);
+    st.style.color=fresh.length?'var(--green)':'var(--red)';
+    st.textContent='Loaded '+total+' emoji and '+stickerCount+' stickers from '+fresh.length+' of '+picked.length+' selected servers ('+groups.length+' servers in the picker).'+
+      (missing.length?' REST fallback was needed for '+missing.length+' server(s).':'')+
+      (failed?' '+failed+' could not be read ('+Object.entries(codes).map(([k,v])=>k+(v>1?' x'+v:'')).join(', ')+').':'');
     renderAll();renderPicker();
   }catch(e){st.style.color='var(--red)';st.textContent=errMsg(e)}
   finally{btn.disabled=false;$('tokgo').disabled=false}

@@ -898,7 +898,7 @@ function validWebhookUrl(value){
 
 const REST_DIAGNOSTIC_HEADERS=[
   'content-type','cf-ray','cf-cache-status','server','via','date',
-  'x-discord-request-id','x-request-id','retry-after',
+  'x-discord-request-id','x-request-id','x-upstream-cf-ray','retry-after',
   'x-ratelimit-limit','x-ratelimit-remaining','x-ratelimit-reset',
   'x-ratelimit-reset-after','x-ratelimit-bucket','x-ratelimit-scope',
   'x-ratelimit-global'
@@ -923,7 +923,7 @@ function restResponseDiagnostics(response,rawBody,body){
     discordCode:body&&body.code!==undefined?body.code:null,
     discordMessage:body&&typeof body.message==='string'?redactDiagnosticText(body.message):'',
     requestId:headers['x-discord-request-id']||headers['x-request-id']||null,
-    cfRay:headers['cf-ray']||null,
+    cfRay:headers['cf-ray']||headers['x-upstream-cf-ray']||null,
     responseHeaders:headers,
     responseBody:rawBody?redactDiagnosticText(rawBody):''
   };

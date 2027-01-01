@@ -147,6 +147,7 @@ const errMsg=e=>{
   if(e&&e.timeout)return 'The request timed out before Discord returned an HTTP response. Check your connection and try again.';
   if(e&&e.status===429)return 'Discord rate limited this request (HTTP 429). '+(e.retryAfterSeconds?'Wait '+e.retryAfterSeconds+' seconds before retrying. ':'')+(e.rateLimitGlobal?'This is a global rate limit.':'Check the rate-limit scope in General Log.');
   if(e&&e.status===401)return 'Discord rejected the token or authorization (HTTP 401). Reconnect with a valid token.';
+  if(e&&e.status===403&&e.responseKind==='html')return 'Received HTTP 403 with an HTML response instead of Discord’s usual JSON error. This may be an edge or intermediary response. Inspect the response body and any Cloudflare Ray ID in General Log; the header alone does not prove Cloudflare blocked the request.';
   if(e&&e.status===403)return 'Discord denied this request (HTTP 403). '+(e.discordMessage||'Check permissions and channel access. See response details in General Log.');
   return e&&e.message?e.message:'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.';
 };

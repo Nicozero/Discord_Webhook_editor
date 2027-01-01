@@ -12,7 +12,7 @@
   panel.className='proto-gateway';
   panel.style.cssText='border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:12px';
   const heading=document.createElement('strong');heading.textContent='Live Gateway connection';
-  const help=document.createElement('p');help.className='hint';help.textContent='Connect while this page is open to receive new messages in real time. Recent history still loads through REST.';
+  const help=document.createElement('p');help.className='hint';help.textContent='All Gateway intents are requested by default. Enable Server Members, Presence, and Message Content under Developer Portal → Bot → Privileged Gateway Intents. Recent history still loads through REST.';
   const intentLabel=document.createElement('label');intentLabel.className='proto-remember';
   const contentIntent=document.createElement('input');contentIntent.type='checkbox';contentIntent.id='proto-message-content-intent';contentIntent.checked=true;
   const intentText=document.createElement('span');intentText.textContent='Request Message Content intent (enable it in the Developer Portal first)';
@@ -38,7 +38,8 @@
   let stopped=true,connecting=false,resumeNext=false,reconnectAttempt=0,connectionGeneration=0;
   let gatewayStage='idle',connectionOpenedAt=0;
   const MAX_RECONNECT_ATTEMPTS=8;
-  const MESSAGE_CONTENT=32768,ALL_INTENTS=53608447;
+  const GUILDS=1,GUILD_MEMBERS=2,GUILD_MODERATION=4,GUILD_EXPRESSIONS=8,GUILD_INTEGRATIONS=16,GUILD_WEBHOOKS=32,GUILD_INVITES=64,GUILD_VOICE_STATES=128,GUILD_PRESENCES=256,GUILD_MESSAGES=512,GUILD_MESSAGE_REACTIONS=1024,GUILD_MESSAGE_TYPING=2048,DIRECT_MESSAGES=4096,DIRECT_MESSAGE_REACTIONS=8192,DIRECT_MESSAGE_TYPING=16384,MESSAGE_CONTENT=32768,GUILD_SCHEDULED_EVENTS=65536,AUTO_MODERATION_CONFIGURATION=1048576,AUTO_MODERATION_EXECUTION=2097152,GUILD_MESSAGE_POLLS=16777216,DIRECT_MESSAGE_POLLS=33554432;
+  const ALL_INTENTS=GUILDS|GUILD_MEMBERS|GUILD_MODERATION|GUILD_EXPRESSIONS|GUILD_INTEGRATIONS|GUILD_WEBHOOKS|GUILD_INVITES|GUILD_VOICE_STATES|GUILD_PRESENCES|GUILD_MESSAGES|GUILD_MESSAGE_REACTIONS|GUILD_MESSAGE_TYPING|DIRECT_MESSAGES|DIRECT_MESSAGE_REACTIONS|DIRECT_MESSAGE_TYPING|MESSAGE_CONTENT|GUILD_SCHEDULED_EVENTS|AUTO_MODERATION_CONFIGURATION|AUTO_MODERATION_EXECUTION|GUILD_MESSAGE_POLLS|DIRECT_MESSAGE_POLLS;
   const clearHeartbeat=()=>{
     if(heartbeatTimer)clearInterval(heartbeatTimer);
     if(firstHeartbeatTimer)clearTimeout(firstHeartbeatTimer);

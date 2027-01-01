@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('bot chat loads history on every open and renders role, app, edit and delete states', async ({ page }) => {
+test('bot chat shows live status and uses scroll-driven history without refreshing on reopen', async ({ page }) => {
   const guildId = '123456789012345678';
   const channelId = '223456789012345678';
   const roleId = '323456789012345678';
@@ -33,7 +33,23 @@ test('bot chat loads history on every open and renders role, app, edit and delet
       components: []
     }
   ];
+  const filler = Array.from({ length: 48 }, (_, i) => ({
+    id: String(923456789012340000 + i), channel_id: channelId, guild_id: guildId,
+    author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
+    content: 'Filler history message ' + i + ' — enough content to make the chat timeline scroll.',
+    timestamp: new Date(Date.parse('2027-01-01T09:59:00.000Z') + i * 1000).toISOString(),
+    attachments: [], embeds: [], components: []
+  }));
+  history.push(...filler);
+  const olderHistory = Array.from({ length: 50 }, (_, i) => ({
+    id: String(823456789012340000 + i), channel_id: channelId, guild_id: guildId,
+    author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
+    content: 'Older history message ' + i,
+    timestamp: new Date(Date.parse('2027-01-01T09:50:00.000Z') + i * 1000).toISOString(),
+    attachments: [], embeds: [], components: []
+  }));
   let historyRequests = 0;
+  let olderRequests = 0;
 
   await page.addInitScript(({ guildId, channelId }) => {
     const webhook = {
@@ -116,8 +132,13 @@ test('bot chat loads history on every open and renders role, app, edit and delet
     } else if (path === '/api/v10/gateway/bot') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'wss://gateway.discord.gg' }) });
     } else if (path === '/api/v10/channels/' + channelId + '/messages') {
-      historyRequests++;
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(history) });
+      if (url.searchParams.has('before')) {
+        olderRequests++;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(olderHistory) });
+      } else {
+        historyRequests++;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(history) });
+      }
     } else if (path === '/api/v10/guilds/' + guildId) {
       await route.fulfill({
         status: 200,
@@ -154,6 +175,9 @@ test('bot chat loads history on every open and renders role, app, edit and delet
   await expect(page.locator('#chatView')).toHaveClass(/open/);
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
   await expect(page.locator('#chatConnection')).toContainText('Live and connected');
+  await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
+  await expect(page.locator('#chatbtn')).toHaveText('LIVE');
+  await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent')).toHaveCount(0);
   await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
   await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
@@ -174,8 +198,17 @@ test('bot chat loads history on every open and renders role, app, edit and delet
   }, { channelId, messageId: history[0].id });
   await expect(page.locator('#chatMessages .chat-deleted')).toHaveText(/This message was deleted/);
 
-  await page.locator('#chatClose').click();
+  await page.locator('#chatMessages').evaluate(el => { el.scrollTop = 0; });
+  await expect.poll(() => olderRequests).toBe(1);
+  await page.locator('#chatMessages').evaluate(el => {
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect.poll(() => historyRequests).toBe(2);
+
   await page.locator('#chatbtn').click();
+  await page.locator('#chatbtn').click();
+  await expect(page.locator('#chatView')).toHaveClass(/open/);
   await expect.poll(() => historyRequests).toBe(2);
   await expect(page.locator('#chatMessages .chat-deleted')).toHaveCount(1);
 });

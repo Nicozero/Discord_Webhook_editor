@@ -84,6 +84,12 @@ assert.match(errorContext.errMsg({ status: 403 }), /permissions and channel acce
 assert.equal(errorContext.errMsg({}), 'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.');
 assert.ok(html.includes("console.warn('[Discord API] Request failed before a response was received.'"), 'network failures must log safe diagnostics without credentials');
 
+
+assert.match(html, /Loading guild data from Discord Gateway/);
+assert.match(html, /const missing=picked\.filter\(g=>!gatewayById\.has\(g\.id\)\)/, 'REST fallback must be limited to guilds missing from Gateway data');
+assert.match(html, /gatewayGuilds\(rawTok,auth\.startsWith\('Bot '\)\)/, 'initial guild metadata must use the existing Gateway identify flow');
+assert.doesNotMatch(html, /if\(failed===picked\.length\|\|chFailed===picked\.length\)/, 'Gateway must not be gated behind total REST failure');
+
 console.log('Smoke tests passed: inline JS syntax, token modes, request diagnostics, bounded requests, and backup URL validation.');
 
 assert.match(html, /Live Gateway connection/);

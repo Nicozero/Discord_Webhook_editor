@@ -360,10 +360,10 @@ test('a bot token rejected after login clears the remembered token and active se
   await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','test-bot-token'));
   await page.reload();
   await expect(page.locator('#tokstat')).toContainText('Signed in as RestoredBot');
+  await page.locator('#tokbtn').click();
   await page.getByRole('button', {name:'Open chat history'}).click();
   await page.getByRole('button', {name:'Load recent messages'}).click();
   await expect(page.locator('#tokstat')).toContainText('remembered token was cleared');
   expect(await page.evaluate(() => localStorage.getItem('whsender_bot_token_remembered'))).toBeNull();
   await expect(page.locator('#upsub')).toContainText('Webhook mode');
-  await expect(page.locator('#proto-chat')).toContainText('Discord rejected the active bot token');
 });

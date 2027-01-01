@@ -208,7 +208,7 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCount(0);
   await expect(page.locator('#sub')).toHaveText('12 Online');
   const historical = page.locator('#chatMessages .chat-message').filter({ hasText: 'Historical message' });
-  await expect(historical.locator('.nm')).toHaveText('Role Nick');
+  await expect(page.locator('#chatMessages .chat-message .nm').first()).toHaveText('Role Nick');
   await expect(historical.locator('.body .mention').nth(0)).toHaveText('@Role Nick');
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);

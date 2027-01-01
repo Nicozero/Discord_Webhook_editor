@@ -25,6 +25,14 @@
   const SESSION_KEY='whsender_bot_token_session',REMEMBER_KEY='whsender_bot_token_remembered';
   const readStoredBotToken=()=>{try{return localStorage.getItem(REMEMBER_KEY)||sessionStorage.getItem(SESSION_KEY)||''}catch(e){return ''}};
   const clearStoredBotToken=()=>{try{sessionStorage.removeItem(SESSION_KEY);localStorage.removeItem(REMEMBER_KEY)}catch(e){}};
+  window.addEventListener('whsender:bot-auth-invalid',()=>{
+    clearStoredBotToken();
+    rawTok=null;serverList.length=0;sel.clear();
+    $('tokstat').style.color='var(--red)';
+    $('tokstat').textContent='Discord rejected the active bot token (HTTP 401). The remembered token was cleared. Enter a valid bot token to reconnect.';
+    $('upsub').textContent='Webhook mode · reconnect a bot for chat history and Components V2';
+    renderServers();
+  });
   const persistBotToken=remember=>{
     if(!botReady()||!rawTok)return;
     try{if(remember){localStorage.setItem(REMEMBER_KEY,rawTok);sessionStorage.removeItem(SESSION_KEY)}else{sessionStorage.setItem(SESSION_KEY,rawTok);localStorage.removeItem(REMEMBER_KEY)}}catch(e){console.warn('Could not persist the bot token in browser storage.')}

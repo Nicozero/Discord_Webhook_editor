@@ -100,10 +100,13 @@ async function fetchDiscord(url,options={},maxRetries=3){
       if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
       throw Object.assign(new Error('network'),{net:true});
     }finally{clearTimeout(timer)}
-    if(response.status===429&&attempt<maxRetries){
-      const j=await response.clone().json().catch(()=>({}));
-      const retry=Number(j.retry_after),delay=Number.isFinite(retry)&&retry>0?Math.min(retry*1000,30000):1000;
-      await new Promise(resolve=>setTimeout(resolve,delay+100));
+    if(response.status===429){
+      const raw=await response.clone().text().catch(()=>''),body=(()=>{try{return JSON.parse(raw)}catch(e){return null}})();
+      const fromBody=Number(body&&body.retry_after),fromHeader=Number(response.headers.get('retry-after'));
+      const retrySeconds=Number.isFinite(fromBody)&&fromBody>0?fromBody:Number.isFinite(fromHeader)&&fromHeader>0?fromHeader:null;
+      if(attempt>=maxRetries||retrySeconds===null||retrySeconds>30)return response;
+      if(typeof addActivity==='function')addActivity('Discord request rate limited; retrying','HTTP 429. Retrying after '+retrySeconds+' seconds.','pending',{endpoint:safeRestEndpoint(url),method:options.method||'GET',...restResponseDiagnostics(response,raw,body),retryAttempt:attempt+1,retryAfterSeconds:retrySeconds});
+      await new Promise(resolve=>setTimeout(resolve,Math.ceil(retrySeconds*1000)+100));
       continue;
     }
     return response;
@@ -111,9 +114,20 @@ async function fetchDiscord(url,options={},maxRetries=3){
 }
 async function restJson(method,target,body,authHeader,absolute){
   const headers={};if(body)headers['Content-Type']='application/json';if(authHeader)headers.Authorization=authHeader;
-  const r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined});
-  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
-  if(!r.ok){const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint:target});if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{endpoint:target,method,httpStatus:r.status,statusText:r.statusText||'',discordCode:error.discordCode,discordMessage:error.discordMessage});throw error;}
+  const endpoint=safeRestEndpoint(target);
+  let r;
+  try{r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined})}
+  catch(e){
+    if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(e),'bad',{endpoint,method,transport:'fetch',responseReceived:false,failureType:e&&e.timeout?'timeout':'network',causeName:e&&e.name||'',causeMessage:e&&e.message||''});
+    throw Object.assign(e,{endpoint,method});
+  }
+  const raw=await r.text().catch(()=>''),j=(()=>{try{return raw?JSON.parse(raw):null}catch(e){return null}})();
+  if(!r.ok){
+    const diagnostics=restResponseDiagnostics(r,raw,j);
+    const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint,method,requestId:diagnostics.requestId});
+    if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{...diagnostics,endpoint,method,transport:'http',responseReceived:true});
+    throw error;
+  }
   return j;
 }
 const tStat=(m,bad)=>{const n=$('t_stat');n.style.color=bad?'var(--red)':'var(--green)';n.textContent=m};

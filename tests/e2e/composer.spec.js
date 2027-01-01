@@ -360,6 +360,7 @@ test('a bot token rejected after login clears the remembered token and active se
   await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','test-bot-token'));
   await page.reload();
   await expect(page.locator('#tokstat')).toContainText('Signed in as RestoredBot');
+  await page.locator('#setbtn').click();
   await page.locator('#tokbtn').click();
   await page.getByRole('button', {name:'Open chat history'}).click();
   await page.locator('#proto-chat input').fill('123456789012345678');
@@ -374,7 +375,7 @@ test('General log captures raw HTTP error diagnostics without logging authorizat
     await route.fulfill({
       status: 403,
       contentType: 'text/html; charset=utf-8',
-      headers: {'cf-ray':'abc123-test','server':'cloudflare'},
+      headers: {'cf-ray':'abc123-test','server':'cloudflare','access-control-expose-headers':'cf-ray, server'},
       body: '<html><title>Access denied</title><body>Request blocked by edge policy</body></html>'
     });
   });
@@ -398,6 +399,7 @@ test('empty channel history does not blame Message Content intent', async ({ pag
     await route.fulfill({status:200,contentType:'application/json',body:'[]'});
   });
   await page.evaluate(() => { auth='Bot test-token'; rawTok='test-token'; });
+  await page.locator('#setbtn').click();
   await page.locator('#tokbtn').click();
   await page.getByRole('button',{name:'Open chat history'}).click();
   await page.locator('#proto-chat input').fill('123456789012345678');

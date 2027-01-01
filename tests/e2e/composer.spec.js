@@ -359,7 +359,7 @@ test('guild metadata loads from Gateway first and uses REST only for missing gui
   await page.locator('#tok').fill('test-bot-token');
   await page.locator('#tokgo').click();
   await expect(page.locator('#srvlist .srow')).toHaveCount(2);
-  await page.locator('#srvlist .srow input').check({force:true});
+  await page.locator('#srvlist .srow input').first().check({force:true});
   await page.locator('#srvlist .srow input').nth(1).check({force:true});
   await page.locator('#tokload').click();
 

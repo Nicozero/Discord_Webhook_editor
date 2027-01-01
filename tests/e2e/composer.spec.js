@@ -405,7 +405,7 @@ test('empty channel history does not blame Message Content intent', async ({ pag
   await page.locator('#proto-chat input[type="text"]').fill('123456789012345678');
   await page.getByRole('button',{name:'Load recent messages'}).click();
   await expect(page.locator('#proto-chat .proto-status').last()).toContainText('Read Message History');
-  await expect(page.locator('#proto-chat .proto-status').first()).toContainText('does not make this message list empty');
+  await expect(page.locator('#proto-chat .proto-status').last()).toContainText('does not make this message list empty');
 });
 
 test('General log records rate-limit headers and successful retry', async ({ page }) => {

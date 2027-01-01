@@ -2576,8 +2576,8 @@ async function fetchDiscord(url,options={},maxRetries=3){
     let response;
     try{response=await fetch(url,{...options,signal:controller.signal})}
     catch(e){
-      if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
-      throw Object.assign(new Error('network'),{net:true});
+      if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true,causeName:e.name,causeMessage:e.message||''});
+      throw Object.assign(new Error('network'),{net:true,causeName:e.name||'Error',causeMessage:e.message||''});
     }finally{clearTimeout(timer)}
     if(response.status===429){
       const raw=await response.clone().text().catch(()=>''),body=(()=>{try{return JSON.parse(raw)}catch(e){return null}})();

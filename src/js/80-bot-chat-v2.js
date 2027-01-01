@@ -50,7 +50,7 @@
   const chatActions=document.createElement('div');chatActions.className='proto-actions';chat.dlg.append(chatActions);
   let beforeId='',activeChannel='',loading=false;
   const renderChatMessages=(items,prepend=false)=>{const fragment=document.createDocumentFragment();items.slice().reverse().forEach(m=>{
-    const row=document.createElement('article');row.className='proto-message';
+    const row=document.createElement('article');row.className='proto-message';row.dataset.messageId=m.id;
     const avatar=document.createElement('img');avatar.alt='';avatar.loading='lazy';
     const av=m.author&&m.author.avatar;
     avatar.src=av?'https://cdn.discordapp.com/avatars/'+m.author.id+'/'+av+'.png?size=64':'https://cdn.discordapp.com/embed/avatars/0.png';

@@ -1,22 +1,23 @@
 /* ---------- integrated bot chat view ---------- */
 (()=>{
   const feed=$('feed'),view=$('chatView'),button=$('chatbtn'),messages=$('chatMessages');
-  const title=$('chatTitle'),status=$('chatStatus'),connection=$('chatConnection');
+  const title=$('chatTitle');
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),deletedIds=new Set();
   let opened=false,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
-  let hasLoadedHistory=false,refreshingLatest=false,userDownIntent=false,lastScrollTop=0,lastBottomRefreshAt=0,touchStartY=0;
+  let hasLoadedHistory=false,refreshingLatest=false,userDownIntent=false,lastScrollTop=0,lastBottomRefreshAt=0,touchStartY=0,liveConnected=false;
   const snowflake=/^\d{17,20}$/;
   const botReady=()=>!!(auth&&auth.startsWith('Bot '));
   const selected=()=>curWh&&curWh();
-  const say=t=>{status.textContent=t};
+  const say=()=>{};
   const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
   const tsOf=m=>Date.parse(m.timestamp||'')||0;
   const authorKey=m=>m.webhook_id?'w:'+m.webhook_id:'u:'+((m.author&&m.author.id)||'unknown');
   const currentNearBottom=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<140;
-  const atLatest=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<48;
+  const REFRESH_BUFFER_PX=180;
+  const inRefreshBuffer=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<=REFRESH_BUFFER_PX;
   const scrollBottom=()=>{messages.scrollTop=messages.scrollHeight};
   const imageExt=/\.(?:png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i;
   const videoExt=/\.(?:mp4|webm|mov)(?:$|\?)/i;
@@ -205,7 +206,6 @@
       list.forEach(m=>{const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
-      say('Up to date. Scroll up for older messages.');
     }catch(e){if(version===generation)say(errMsg(e))}
     finally{refreshingLatest=false}
   }
@@ -215,23 +215,23 @@
     const w=selected(),channel=w&&w.channelId;
     if(!hasLoadedHistory||channel!==activeChannel)refreshHistory();
   }
-  function closeChat(){
-    opened=false;feed.classList.remove('chat-mode');view.classList.remove('open');button.classList.remove('on');
-  }
-  button.addEventListener('click',()=>opened?closeChat():openChat());
+  button.addEventListener('click',()=>{
+    if(!opened){openChat();return;}
+    emit('whsender:gateway-toggle');
+  });
   const refreshFromUserScroll=()=>{
-    if(Date.now()-lastBottomRefreshAt<=5000)return;
+    if(liveConnected||!inRefreshBuffer()||Date.now()-lastBottomRefreshAt<=5000)return;
     userDownIntent=false;lastBottomRefreshAt=Date.now();refreshLatest();
   };
-  messages.addEventListener('wheel',e=>{if(e.deltaY>0){userDownIntent=true;if(atLatest())refreshFromUserScroll()}},{passive:true});
+  messages.addEventListener('wheel',e=>{if(e.deltaY>0){userDownIntent=true;refreshFromUserScroll()}},{passive:true});
   messages.addEventListener('touchstart',e=>{touchStartY=e.touches&&e.touches[0]?e.touches[0].clientY:0},{passive:true});
   messages.addEventListener('touchmove',e=>{const y=e.touches&&e.touches[0]?e.touches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY)userDownIntent=true},{passive:true});
-  messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY){userDownIntent=true;if(atLatest())refreshFromUserScroll()}touchStartY=0},{passive:true});
-  messages.addEventListener('keydown',e=>{if(['ArrowDown','PageDown','End'].includes(e.key))userDownIntent=true});
+  messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY){userDownIntent=true;refreshFromUserScroll()}touchStartY=0},{passive:true});
+  messages.addEventListener('keydown',e=>{if(['ArrowDown','PageDown','End'].includes(e.key)){userDownIntent=true;refreshFromUserScroll()}});
   messages.addEventListener('scroll',()=>{
     const top=messages.scrollTop;
     if(top<lastScrollTop&&top<100&&canLoadOlder&&!loading)loadOlder();
-    if(userDownIntent&&atLatest())refreshFromUserScroll();
+    if(userDownIntent)refreshFromUserScroll();
     lastScrollTop=top;
   },{passive:true});
   window.addEventListener('whsender:channel-selected',e=>{
@@ -256,12 +256,12 @@
     const d=e.detail||{},g=rolesByGuild.get(d.guild_id);if(g)g.delete(d.role_id);renderMessages(true);
   });
   window.addEventListener('whsender:gateway-status',e=>{
-    const d=e.detail||{};connection.textContent=d.text||'';
-    button.classList.toggle('live-connected',!!d.connected);
+    const d=e.detail||{};liveConnected=!!d.connected;
+    button.classList.toggle('live-connected',liveConnected);
     button.classList.toggle('live-disconnected',!d.connected);
     button.title=d.connected?'Live chat connected':'Live chat disconnected';
     button.setAttribute('aria-label',button.title);
   });
   button.classList.add('live-disconnected');
-  $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;button.classList.remove('live-connected');button.classList.add('live-disconnected');say('Bot token forgotten. Connect a bot token to reopen chat.')});
+  $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;liveConnected=false;button.classList.remove('live-connected');button.classList.add('live-disconnected')});
 })();

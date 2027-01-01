@@ -97,7 +97,7 @@ $('tokforget').onclick=()=>{auth=null;rawTok=null;serverList=[];sel.clear();$('t
 $('tokgo').onclick=async()=>{
   const st=$('tokstat'),btn=$('tokgo');
   const token=$('tok').value.trim().replace(/^["']+|["']+$/g,'').replace(/^Bot\s+/i,'');
-  if(!token){st.style.color='var(--red)';st.textContent='Paste a token first.';return}
+  if(!token){st.style.color='var(--red)';st.textContent='Paste a token first.';return {ok:false}}
   const mode=$('toktype').value,cands=mode==='bot'?['Bot ']:mode==='user'?['']:['Bot ',''];
   btn.disabled=true;st.style.color='';st.textContent='Checking token\u2026';
   try{
@@ -114,7 +114,8 @@ $('tokgo').onclick=async()=>{
     $('tok').value='';st.style.color='var(--green)';
     st.textContent=serverList.length?`Signed in as ${me.username}. ${serverList.length} servers found. Tick the ones to load.`:`Signed in as ${me.username}, but this account is in no servers.`;
     renderServers();renderAll();
-  }catch(e){st.style.color='var(--red)';st.textContent=errMsg(e)}
+    return {ok:true,bot:a.startsWith('Bot ')};
+  }catch(e){st.style.color='var(--red)';st.textContent=errMsg(e);return {ok:false,status:e&&e.status||null,network:!!(e&&e.net)}}
   finally{btn.disabled=false}
 };
 

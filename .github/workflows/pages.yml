@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: ["Validate"]
     types: [completed]
-    branches: [main, beta]
+    branches: [main, beta, experimental]
   workflow_dispatch:
 
 permissions:
@@ -36,14 +36,16 @@ jobs:
         run: |
           latest_main="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success" and .event == "push")][0].head_sha')"
           latest_beta="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=beta&event=push&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success" and .event == "push")][0].head_sha')"
+          latest_experimental="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=experimental&event=push&status=completed&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success" and .event == "push")][0].head_sha')"
 
-          if [[ -z "$latest_main" || "$latest_main" == "null" || -z "$latest_beta" || "$latest_beta" == "null" ]]; then
-            echo "A successfully validated main and beta commit are both required; refusing to deploy." >&2
+          if [[ -z "$latest_main" || "$latest_main" == "null" || -z "$latest_beta" || "$latest_beta" == "null" || -z "$latest_experimental" || "$latest_experimental" == "null" ]]; then
+            echo "A successfully validated main, beta, and experimental commit are all required; refusing to deploy." >&2
             exit 1
           fi
 
           main_sha="$latest_main"
           beta_sha="$latest_beta"
+          experimental_sha="$latest_experimental"
 
           if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
             if [[ "$HEAD_BRANCH" == "main" ]]; then
@@ -62,11 +64,20 @@ jobs:
                 exit 0
               fi
               beta_sha="$HEAD_SHA"
+            elif [[ "$HEAD_BRANCH" == "experimental" ]]; then
+              # Never let a delayed older experimental event roll the preview backwards.
+              if [[ "$HEAD_SHA" != "$latest_experimental" ]]; then
+                echo "A newer successful experimental validation exists; skipping this stale deployment."
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              experimental_sha="$HEAD_SHA"
             fi
           fi
 
           echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
           echo "beta_sha=$beta_sha" >> "$GITHUB_OUTPUT"
+          echo "experimental_sha=$experimental_sha" >> "$GITHUB_OUTPUT"
 
       - name: Check out validated stable site
         if: steps.resolve.outputs.skip != 'true'
@@ -81,6 +92,13 @@ jobs:
         with:
           ref: ${{ steps.resolve.outputs.beta_sha }}
           path: site/beta
+
+      - name: Check out validated experimental site
+        if: steps.resolve.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.resolve.outputs.experimental_sha }}
+          path: site/experimental
 
       - name: Configure Pages
         if: steps.resolve.outputs.skip != 'true'

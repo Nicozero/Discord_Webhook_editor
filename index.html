@@ -890,10 +890,7 @@ function loadUni(){
   UNI=Object.keys(EMOJI_DATA).map(k=>({name:k,ic:CAT_ICONS[k],list:EMOJI_DATA[k].split('\n').map(l=>{const i=l.indexOf('\t');return{c:l.slice(0,i),n:l.slice(i+1)}})}));
   return UNI;
 }
-let RGI=null;try{RGI=new RegExp('^\\p{RGI_Emoji}</script>
-</body>
-</html>
-,'v')}catch(e){}
+let RGI=null;try{RGI=new RegExp('^\\p{RGI_Emoji}$','v')}catch(e){}
 const baseTone=new Map(),toneCache=new Map();
 function toneBase(ch){let v=baseTone.get(ch);if(v===undefined){v=/^\p{Emoji_Modifier_Base}/u.test(ch);baseTone.set(ch,v)}return v}
 function withTone(ch,tone){

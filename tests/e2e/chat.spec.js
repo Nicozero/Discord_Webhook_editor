@@ -199,10 +199,13 @@ test('bot chat shows live status and uses scroll-driven history without refreshi
   await expect(page.locator('#chatMessages .chat-deleted')).toHaveText(/This message was deleted/);
 
   await page.locator('#chatMessages').evaluate(el => {
+    el.style.height = '240px';
+    el.style.flex = 'none';
     el.scrollTop = el.scrollHeight;
     el.dispatchEvent(new Event('scroll'));
     el.scrollTop = 0;
     el.dispatchEvent(new Event('scroll'));
+    if (el.scrollHeight <= el.clientHeight) throw new Error('chat fixture did not overflow');
   });
   await expect.poll(() => olderRequests).toBe(1);
   await page.locator('#chatMessages').evaluate(el => {

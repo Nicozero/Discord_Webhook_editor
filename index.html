@@ -577,16 +577,15 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 /* Integrated bot chat view */
 #chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
-#feed.chat-mode #empty,#feed.chat-mode #log{display:none}
+#feed.chat-mode #empty,#feed.chat-mode #log,#feed.chat-mode #preview{display:none!important}
 #chatView{display:none;flex:1;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
 #chatView.open{display:flex}
 .chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
-.chat-heading{display:flex;align-items:center;gap:10px;min-width:0}.chat-heading strong{font-size:14px;color:var(--head);white-space:nowrap}.chat-heading span{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.chat-heading{display:flex;align-items:center;gap:10px;min-width:0}.chat-heading strong{font-size:14px;color:var(--head);white-space:nowrap}
 
 #chatMessages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 0 16px}
-#chatStatus{flex:none;padding:6px 12px;font-size:11px;color:var(--muted);border-top:1px solid var(--line);background:var(--panel)}
 .chat-message .chat-badge.role{background:var(--side);color:var(--muted);text-transform:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chat-message .chat-badge.app{background:#5865f2;color:#fff}.chat-message .chat-badge.bot{background:#5865f2;color:#fff}.chat-message .chat-badge.webhook{background:#3ba55c;color:#fff}
+.chat-message .chat-badge.app{background:#5865f2;color:#fff}.chat-message .chat-badge.bot{background:#4e5058;color:#fff}.chat-message .chat-badge.webhook{background:#248046;color:#fff}
 .chat-deleted{font-size:13px;color:var(--muted);font-style:italic;padding:4px 0}.chat-deleted-time{font-size:10px}
 .chat-empty-content{color:var(--muted);font-size:13px;font-style:italic}.chat-separator{border:0;border-top:1px solid var(--line);margin:8px 0}.chat-container{max-width:100%}.chat-sticker{margin-top:4px;font-size:12px;color:var(--muted)}
 </style>
@@ -615,19 +614,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
       <span class="vsep"></span><span class="topic" id="sub"></span>
     </div>
     <button class="ibtn live-disconnected" id="chatbtn" title="Live chat" aria-label="Live chat">LIVE</button>
-    <button class="ibtn" id="logbtn" title="General log" aria-label="General log">LOG</button>
-    <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
   </header>
 
   <div id="feed">
     <div class="welcome" id="empty"></div>
     <div id="log"></div>
     <section id="chatView" aria-label="Channel chat">
-      <div class="chat-toolbar">
-        <div class="chat-heading"><strong id="chatTitle">Channel chat</strong><span id="chatConnection">Live connection starts when chat is opened. Scroll up for older messages; scroll down to the latest message to refresh.</span></div>
-      </div>
+      <div class="chat-toolbar"><div class="chat-heading"><strong id="chatTitle">Channel chat</strong></div></div>
       <div id="chatMessages" aria-live="polite"></div>
-      <div id="chatStatus" role="status">Connect a bot token to load channel history.</div>
     </section>
     <div id="preview" hidden></div>
   </div>
@@ -734,6 +728,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 <section id="activityPanel" aria-label="General log"><div class="activity-head"><span>General log</span><button class="ghost" id="activityClear">Clear</button></div><div id="activityItems"></div></section>
 <div class="ov" id="mSettings"><div class="dlg">
   <h2>Settings</h2>
+  <label>ACTIVITY</label>
+  <button class="ghost" id="activityOpen" type="button">Open general log</button>
   <label>EMOJI</label>
   <label class="tgl"><input type="checkbox" id="animtoggle"> Play animated emoji in the emoji picker</label>
   <div class="hint">Off by default to save bandwidth: animated emoji in the picker stay still until you hover over them. Chat, preview and the message box always animate.</div>
@@ -1427,7 +1423,7 @@ $('srvrm').onclick=()=>{
   rmSrv.clear();store.emojiCache=groups.slice();groupsVer++;save();renderSrvManage();renderPicker();
 };
 const openSettings=()=>{renderSrvManage();$('uisize').value=store.ui||100;$('uival').textContent=(store.ui||100)+'%';$('ttlsel').value=String(store.ttl===undefined?-1:store.ttl);toggleNav(false);$('animtoggle').checked=!!store.anim;editUrl=null;whSel.clear();renderWhList();openM('mSettings')};
-$('setbtn').onclick=openSettings;$('setbtn2').onclick=openSettings;
+$('setbtn').onclick=openSettings;
 const ACTIVITY_KEY='whsender_activity_log',LEGACY_ACTIVITY_KEY='whsender_send_diagnostics';
 const activityEntries=[];
 try{const saved=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||localStorage.getItem(LEGACY_ACTIVITY_KEY)||'[]');if(Array.isArray(saved))activityEntries.push(...saved.slice(0,60))}catch(e){}
@@ -1455,9 +1451,9 @@ function renderActivity(){
 const activityStyle=document.createElement('style');
 activityStyle.textContent='.activity-details{margin-top:7px;color:var(--muted);font-size:11px}.activity-details summary{cursor:pointer;color:var(--link,var(--head));user-select:none}.activity-details pre{margin:6px 0 0;padding:8px;background:var(--input,var(--bg));border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}.activity-item{align-items:flex-start}.activity-copy{overflow:hidden}';
 document.head.append(activityStyle);
-$('logbtn').onclick=e=>{e.stopPropagation();$('activityPanel').classList.toggle('open');renderActivity()};
+$('activityOpen').onclick=e=>{e.stopPropagation();closeM('mSettings');$('activityPanel').classList.add('open');renderActivity()};
 $('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem(ACTIVITY_KEY);localStorage.removeItem(LEGACY_ACTIVITY_KEY)}catch(e){}renderActivity()};
-document.addEventListener('pointerdown',e=>{const panel=$('activityPanel'),button=$('logbtn');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!button.contains(e.target))panel.classList.remove('open')});
+document.addEventListener('pointerdown',e=>{const panel=$('activityPanel');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!e.target.closest('#activityOpen'))panel.classList.remove('open')});
 
 $('animtoggle').onchange=e=>{store.anim=e.target.checked;save();refreshEmojiPlayback()};
 $('tokbtn').addEventListener('click',()=>closeM('mSettings'));
@@ -2966,22 +2962,23 @@ $('impfile').onchange=async e=>{
 /* ---------- integrated bot chat view ---------- */
 (()=>{
   const feed=$('feed'),view=$('chatView'),button=$('chatbtn'),messages=$('chatMessages');
-  const title=$('chatTitle'),status=$('chatStatus'),connection=$('chatConnection');
+  const title=$('chatTitle');
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),deletedIds=new Set();
   let opened=false,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
-  let hasLoadedHistory=false,refreshingLatest=false,userDownIntent=false,lastScrollTop=0,lastBottomRefreshAt=0,touchStartY=0;
+  let hasLoadedHistory=false,refreshingLatest=false,userDownIntent=false,lastScrollTop=0,lastBottomRefreshAt=0,touchStartY=0,liveConnected=false;
   const snowflake=/^\d{17,20}$/;
   const botReady=()=>!!(auth&&auth.startsWith('Bot '));
   const selected=()=>curWh&&curWh();
-  const say=t=>{status.textContent=t};
+  const say=()=>{};
   const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
   const tsOf=m=>Date.parse(m.timestamp||'')||0;
   const authorKey=m=>m.webhook_id?'w:'+m.webhook_id:'u:'+((m.author&&m.author.id)||'unknown');
   const currentNearBottom=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<140;
-  const atLatest=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<48;
+  const REFRESH_BUFFER_PX=180;
+  const inRefreshBuffer=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<=REFRESH_BUFFER_PX;
   const scrollBottom=()=>{messages.scrollTop=messages.scrollHeight};
   const imageExt=/\.(?:png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i;
   const videoExt=/\.(?:mp4|webm|mov)(?:$|\?)/i;
@@ -3170,7 +3167,6 @@ $('impfile').onchange=async e=>{
       list.forEach(m=>{const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
-      say('Up to date. Scroll up for older messages.');
     }catch(e){if(version===generation)say(errMsg(e))}
     finally{refreshingLatest=false}
   }
@@ -3180,23 +3176,23 @@ $('impfile').onchange=async e=>{
     const w=selected(),channel=w&&w.channelId;
     if(!hasLoadedHistory||channel!==activeChannel)refreshHistory();
   }
-  function closeChat(){
-    opened=false;feed.classList.remove('chat-mode');view.classList.remove('open');button.classList.remove('on');
-  }
-  button.addEventListener('click',()=>opened?closeChat():openChat());
+  button.addEventListener('click',()=>{
+    if(!opened||!botReady()||!hasLoadedHistory){openChat();return;}
+    emit('whsender:gateway-toggle');
+  });
   const refreshFromUserScroll=()=>{
-    if(Date.now()-lastBottomRefreshAt<=5000)return;
+    if(liveConnected||!inRefreshBuffer()||Date.now()-lastBottomRefreshAt<=5000)return;
     userDownIntent=false;lastBottomRefreshAt=Date.now();refreshLatest();
   };
-  messages.addEventListener('wheel',e=>{if(e.deltaY>0){userDownIntent=true;if(atLatest())refreshFromUserScroll()}},{passive:true});
+  messages.addEventListener('wheel',e=>{if(e.deltaY>0){userDownIntent=true;refreshFromUserScroll()}},{passive:true});
   messages.addEventListener('touchstart',e=>{touchStartY=e.touches&&e.touches[0]?e.touches[0].clientY:0},{passive:true});
   messages.addEventListener('touchmove',e=>{const y=e.touches&&e.touches[0]?e.touches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY)userDownIntent=true},{passive:true});
-  messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY){userDownIntent=true;if(atLatest())refreshFromUserScroll()}touchStartY=0},{passive:true});
-  messages.addEventListener('keydown',e=>{if(['ArrowDown','PageDown','End'].includes(e.key))userDownIntent=true});
+  messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY){userDownIntent=true;refreshFromUserScroll()}touchStartY=0},{passive:true});
+  messages.addEventListener('keydown',e=>{if(['ArrowDown','PageDown','End'].includes(e.key)){userDownIntent=true;refreshFromUserScroll()}});
   messages.addEventListener('scroll',()=>{
     const top=messages.scrollTop;
     if(top<lastScrollTop&&top<100&&canLoadOlder&&!loading)loadOlder();
-    if(userDownIntent&&atLatest())refreshFromUserScroll();
+    if(userDownIntent)refreshFromUserScroll();
     lastScrollTop=top;
   },{passive:true});
   window.addEventListener('whsender:channel-selected',e=>{
@@ -3221,14 +3217,14 @@ $('impfile').onchange=async e=>{
     const d=e.detail||{},g=rolesByGuild.get(d.guild_id);if(g)g.delete(d.role_id);renderMessages(true);
   });
   window.addEventListener('whsender:gateway-status',e=>{
-    const d=e.detail||{};connection.textContent=d.text||'';
-    button.classList.toggle('live-connected',!!d.connected);
+    const d=e.detail||{};liveConnected=!!d.connected;userDownIntent=false;
+    button.classList.toggle('live-connected',liveConnected);
     button.classList.toggle('live-disconnected',!d.connected);
     button.title=d.connected?'Live chat connected':'Live chat disconnected';
     button.setAttribute('aria-label',button.title);
   });
   button.classList.add('live-disconnected');
-  $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;button.classList.remove('live-connected');button.classList.add('live-disconnected');say('Bot token forgotten. Connect a bot token to reopen chat.')});
+  $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;liveConnected=false;button.classList.remove('live-connected');button.classList.add('live-disconnected')});
 })();/* ---------- experimental Gateway live chat ---------- */
 (()=>{
   const dialog=document.querySelector('#proto-chat .proto-dialog');

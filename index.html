@@ -595,7 +595,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
       <div class="hrow"><span class="hash" data-ic="hash"></span><b id="chan">No webhook</b><span class="chev" data-ic="right"></span></div>
       <span class="vsep"></span><span class="topic" id="sub"></span>
     </div>
-    <button class="ibtn" id="logbtn" title="Send diagnostics" aria-label="Send diagnostics">LOG</button>
+    <button class="ibtn" id="logbtn" title="General log" aria-label="General log">LOG</button>
     <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
   </header>
 
@@ -704,7 +704,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 <div class="ov" id="mSenderProfiles"><div class="dlg"><h2>Sender profiles</h2><div class="hint">Save combinations of display name and avatar, then switch between them instantly. These are separate from workspace profiles.</div><div id="senderprofilelist"></div><div class="acts"><button class="ghost" id="senderprofilesave">Save current identity</button><button class="ghost" id="senderprofileavatar">Manage avatars</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
 <div class="ov" id="mProfiles"><div class="dlg"><h2>Profiles</h2><div class="hint">Each profile has its own saved webhook list, selected webhook, avatar and sender name. Discord tokens stay in tab memory and are not saved in profiles.</div><div id="profilelist"></div><div class="acts"><button class="ghost" id="profilecreate">New profile</button><button class="ghost" id="profilerename">Rename current</button><button class="ghost danger" id="profiledelete">Delete current</button></div><div class="acts"><button class="ghost" data-close>Close</button></div></div></div>
-<section id="activityPanel" aria-label="Send diagnostics"><div class="activity-head"><span>Send diagnostics</span><button class="ghost" id="activityClear">Clear</button></div><div id="activityItems"></div></section>
+<section id="activityPanel" aria-label="General log"><div class="activity-head"><span>General log</span><button class="ghost" id="activityClear">Clear</button></div><div id="activityItems"></div></section>
 <div class="ov" id="mSettings"><div class="dlg">
   <h2>Settings</h2>
   <label>EMOJI</label>
@@ -906,8 +906,10 @@ async function api(path,a){
       const errorName=e&&e.name||'Error';
       const errorMessage=e&&e.message||'Unknown browser/network error';
       console.warn('[Discord API] Request failed before a response was received.',{endpoint:path,errorName,errorMessage});
-      if(errorName==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
-      throw Object.assign(new Error('network'),{net:true,causeName:errorName,causeMessage:errorMessage});
+      if(errorName==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true,causeName:errorName,causeMessage:errorMessage});
+      const error=Object.assign(new Error('network'),{net:true,causeName:errorName,causeMessage:errorMessage,endpoint:path});
+      if(typeof addActivity==='function')addActivity('Discord API request failed',errMsg(error),'bad',{endpoint:path,method:'GET',transport:'fetch',causeName:errorName,causeMessage:errorMessage});
+      throw error;
     }finally{clearTimeout(timer)}
     if(r.status===429){
       const j=await r.json().catch(()=>({}));
@@ -917,7 +919,15 @@ async function api(path,a){
       await new Promise(resolve=>setTimeout(resolve,delay+100));
       continue;
     }
-    if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
+    if(!r.ok){
+      const body=await r.json().catch(()=>null);
+      const discordMessage=body&&typeof body.message==='string'?body.message:'';
+      const discordCode=body&&body.code!==undefined?body.code:null;
+      const requestId=r.headers.get('x-discord-request-id')||r.headers.get('x-request-id')||'';
+      const error=Object.assign(new Error(discordMessage||('HTTP '+r.status)),{status:r.status,discordCode,discordMessage,endpoint:path,requestId});
+      if(typeof addActivity==='function')addActivity('Discord API request failed',errMsg(error),'bad',{endpoint:path,method:'GET',httpStatus:r.status,statusText:r.statusText||'',discordCode,discordMessage,requestId});
+      throw error;
+    }
     return r.json();
   }
   throw Object.assign(new Error('Discord rate limit persisted. Try again shortly.'),{status:429});
@@ -925,8 +935,8 @@ async function api(path,a){
 const errMsg=e=>{
   if(e&&e.net)return 'The browser could not complete the request to Discord. Open the GitHub Pages URL in a normal browser tab (not an embedded preview), then check your network, VPN/proxy/firewall, and browser extensions or ad blockers. For technical details, open Developer Tools and check Console and Network.';
   if(e&&e.timeout)return 'The Discord request timed out. Check your connection and try again.';
-  if(e&&e.status===401)return 'Discord rejected the token (401). Copy the whole token again.';
-  if(e&&e.status===403)return 'The token has no access to that (403). Check the bot permissions and channel access.';
+  if(e&&e.status===401)return 'Discord rejected the request (HTTP 401). Check the bot token.';
+  if(e&&e.status===403)return 'Discord denied this request (HTTP 403). '+(e.discordMessage||'Check the bot permissions and channel access.');
   return e&&e.message?e.message:'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.';
 };
 function applyCache(w){
@@ -1289,26 +1299,35 @@ $('srvrm').onclick=()=>{
 };
 const openSettings=()=>{renderSrvManage();$('uisize').value=store.ui||100;$('uival').textContent=(store.ui||100)+'%';$('ttlsel').value=String(store.ttl===undefined?-1:store.ttl);toggleNav(false);$('animtoggle').checked=!!store.anim;editUrl=null;whSel.clear();renderWhList();openM('mSettings')};
 $('setbtn').onclick=openSettings;$('setbtn2').onclick=openSettings;
+const ACTIVITY_KEY='whsender_activity_log',LEGACY_ACTIVITY_KEY='whsender_send_diagnostics';
 const activityEntries=[];
-try{const saved=JSON.parse(localStorage.getItem('whsender_send_diagnostics')||'[]');if(Array.isArray(saved))activityEntries.push(...saved.slice(0,60))}catch(e){}
-function addActivity(title,detail='',kind=''){
-  activityEntries.unshift({title,detail:String(detail||'').slice(0,1800),kind,time:Date.now()});
+try{const saved=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||localStorage.getItem(LEGACY_ACTIVITY_KEY)||'[]');if(Array.isArray(saved))activityEntries.push(...saved.slice(0,60))}catch(e){}
+function addActivity(title,detail='',kind='',details=null){
+  let safeDetails='';
+  if(details&&typeof details==='object'){
+    try{safeDetails=JSON.stringify(details,(key,value)=>/token|authorization|secret|password/i.test(key)?'[redacted]':typeof value==='string'?value.slice(0,1200):value).slice(0,5000)}catch(e){safeDetails='Detailed error information could not be formatted.'}
+  }
+  activityEntries.unshift({title,detail:String(detail||'').slice(0,1800),kind,details:safeDetails,time:Date.now()});
   activityEntries.splice(60);
-  try{localStorage.setItem('whsender_send_diagnostics',JSON.stringify(activityEntries))}catch(e){}
+  try{localStorage.setItem(ACTIVITY_KEY,JSON.stringify(activityEntries))}catch(e){}
   renderActivity();
 }
 function renderActivity(){
   const box=$('activityItems');if(!box)return;box.replaceChildren();
   activityEntries.forEach(a=>{
+    const copy=el('div',{class:'activity-copy'},el('b',{text:a.title}),el('small',{text:a.detail}));
+    if(a.details)copy.append(el('details',{class:'activity-details'},el('summary',{text:'View details'}),el('pre',{text:a.details})));
     const row=el('div',{class:'activity-item '+(a.kind||'')},
-      el('span',{class:'activity-dot'}),
-      el('div',{class:'activity-copy'},el('b',{text:a.title}),el('small',{text:a.detail})),
-      el('span',{class:'activity-time',text:new Date(a.time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}));
+      el('span',{class:'activity-dot'}),copy,
+      el('span',{class:'activity-time',text:new Date(a.time||Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}));
     box.append(row);
   });
 }
+const activityStyle=document.createElement('style');
+activityStyle.textContent='.activity-details{margin-top:7px;color:var(--muted);font-size:11px}.activity-details summary{cursor:pointer;color:var(--link,var(--head));user-select:none}.activity-details pre{margin:6px 0 0;padding:8px;background:var(--input,var(--bg));border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}.activity-item{align-items:flex-start}.activity-copy{overflow:hidden}';
+document.head.append(activityStyle);
 $('logbtn').onclick=e=>{e.stopPropagation();$('activityPanel').classList.toggle('open');renderActivity()};
-$('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem('whsender_send_diagnostics')}catch(e){}renderActivity()};
+$('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem(ACTIVITY_KEY);localStorage.removeItem(LEGACY_ACTIVITY_KEY)}catch(e){}renderActivity()};
 document.addEventListener('pointerdown',e=>{const panel=$('activityPanel'),button=$('logbtn');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!button.contains(e.target))panel.classList.remove('open')});
 
 $('animtoggle').onchange=e=>{store.anim=e.target.checked;save();refreshEmojiPlayback()};
@@ -2430,8 +2449,8 @@ async function send(){
   if(!w){addActivity('Not sent','No webhook selected. Add a webhook before sending.','bad');col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
   const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
-  const fail=(text,diagnostic='')=>{
-    addActivity('Send failed',diagnostic||text,'bad');
+  const fail=(text,diagnostic='',details=null)=>{
+    addActivity('Send failed',diagnostic||text,'bad',details);
     st.className='st err';st.textContent=text;
     const retry=el('button',{text:'Retry',onclick:()=>{acts.remove();st.remove();row.classList.add('sending');post()}});
     const edit=el('button',{class:'ghost',text:'Edit',onclick:()=>{
@@ -2455,8 +2474,8 @@ async function send(){
       addTools(row,body,j.id,w.url,m.content,keep?rec:null,thread);
       if(usedName&&thread){opts.tid=thread;opts.tname='';opts.tags='';optsToForm();formToOpts()}
     }}
-    else{let raw='',t='';try{raw=await res.text();const j=JSON.parse(raw);t=j.message||JSON.stringify(j.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail)}
-  }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail)}
+    else{let raw='',t='',body=null;try{raw=await res.text();body=JSON.parse(raw);t=body.message||JSON.stringify(body.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail,{endpoint:'Webhook message send',method:'POST',httpStatus:res.status,statusText:res.statusText||'',discordCode:body&&body.code!==undefined?body.code:null,discordMessage:body&&body.message||'',responseBody:(raw||'No response body').slice(0,1600)})}
+  }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail,{endpoint:'Webhook message send',method:'POST',transport:'fetch',causeName:e&&e.name||'',causeMessage:e&&e.message||''})}
   }
   // Dispatch the webhook request before touching the composer. This ordering
   // is intentional: a UI reset must never delay or prevent the network send.
@@ -2493,7 +2512,7 @@ async function restJson(method,target,body,authHeader,absolute){
   const headers={};if(body)headers['Content-Type']='application/json';if(authHeader)headers.Authorization=authHeader;
   const r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined});
   const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
-  if(!r.ok)throw Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status});
+  if(!r.ok){const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint:target});if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{endpoint:target,method,httpStatus:r.status,statusText:r.statusText||'',discordCode:error.discordCode,discordMessage:error.discordMessage});throw error;}
   return j;
 }
 const tStat=(m,bad)=>{const n=$('t_stat');n.style.color=bad?'var(--red)':'var(--green)';n.textContent=m};
@@ -2756,8 +2775,8 @@ $('impfile').onchange=async e=>{
     const textTotal=blockRows.reduce((n,row)=>n+(row.dataset.separator?0:row.querySelector('textarea').value.length),0);if(textTotal>4000){v2Status.textContent='Text Display content is limited to 4,000 combined characters.';return}if(components.length>10){v2Status.textContent='This prototype uses one Container, which supports up to 10 child components.';return}
     const payload={flags:32768,components:[{type:17,components}]};
     sendV2.disabled=true;v2Status.textContent='Sending…';
-    try{await restJson('POST','/channels/'+channel+'/messages',payload,auth,false);v2Status.textContent='Components V2 message sent.'}
-    catch(e){v2Status.textContent=errMsg(e)}
+    try{await restJson('POST','/channels/'+channel+'/messages',payload,auth,false);v2Status.textContent='Components V2 message sent.';addActivity('Components V2 message sent','Channel '+channel,'ok',{endpoint:'/channels/'+channel+'/messages',method:'POST'})}
+    catch(e){v2Status.textContent=errMsg(e);addActivity('Components V2 send failed',errMsg(e),'bad',{endpoint:'/channels/'+channel+'/messages',method:'POST',httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null,discordMessage:e&&e.discordMessage||e&&e.message||''})}
     finally{sendV2.disabled=false}
   });
   v2Actions.append(button('Close',()=>v2.wrap.classList.remove('open')),sendV2);v2.dlg.append(v2Actions);
@@ -2823,7 +2842,7 @@ $('impfile').onchange=async e=>{
     reconnectTimer=setTimeout(()=>{reconnectTimer=0;openSocket()},wait);
   };
   const clearSession=()=>{sessionId=null;resumeUrl=null;sequence=null;resumeNext=false};
-  const fail=(message)=>{stopped=true;connecting=false;clearHeartbeat();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;disconnectButton.disabled=true;connectButton.disabled=false;status.textContent=message};
+  const fail=(message,details=null)=>{stopped=true;connecting=false;clearHeartbeat();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;disconnectButton.disabled=true;connectButton.disabled=false;status.textContent=message;if(typeof addActivity==='function')addActivity('Gateway connection failed',message,'bad',details)};
   const openSocket=()=>{
     if(stopped||connecting)return;
     connecting=true;clearHeartbeat();
@@ -2859,10 +2878,10 @@ $('impfile').onchange=async e=>{
             sessionId=packet.d&&packet.d.session_id||null;
             resumeUrl=packet.d&&packet.d.resume_gateway_url||null;
             resumeNext=false;reconnectAttempt=0;
-            status.textContent='Live and connected. Listening for new messages…';
+            status.textContent='Live and connected. Listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway connected','Listening for new messages.','ok',{endpoint:'/gateway/bot',gatewayVersion:10});
           }else if(packet.t==='RESUMED'){
             resumeNext=false;reconnectAttempt=0;
-            status.textContent='Connection resumed. Missed events restored; listening for new messages…';
+            status.textContent='Connection resumed. Missed events restored; listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway session resumed','Live message delivery restored.','ok',{event:'RESUMED'});
           }else if(packet.t==='MESSAGE_CREATE'){
             const m=packet.d||{};
             if(m.channel_id===channelInput.value.trim())renderLiveMessage(m);
@@ -2891,12 +2910,13 @@ $('impfile').onchange=async e=>{
       clearHeartbeat();connecting=false;
       if(reconnectTimer)return;
       const code=event.code;
-      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.');return}
+      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.',{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});return}
       if(code===4010||code===4011||code===4012||code===4013||code===4014){
         const detail=code===4014?'Enable the requested privileged intent in the Developer Portal.':code===4013?'The requested Gateway intents are invalid.':'Discord rejected this Gateway configuration (close code '+code+').';
-        fail(detail);return;
+        fail(detail,{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});return;
       }
       if(code===4007||code===4009||code===1000||code===1001)clearSession();
+      if(code!==1000&&code!==1001&&typeof addActivity==='function')addActivity('Gateway disconnected','Connection closed; reconnect will be attempted.','pending',{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});
       scheduleReconnect(!!(sessionId&&resumeUrl));
     };
   };
@@ -2927,7 +2947,7 @@ $('impfile').onchange=async e=>{
       if(stopped)return;
       if(!gateway||typeof gateway.url!=='string'||!gateway.url.startsWith('wss://'))throw new Error('Discord did not return a secure Gateway URL.');
       gatewayUrl=gateway.url;resumeNext=false;clearSession();connecting=false;openSocket();
-    }catch(e){fail('Could not start Gateway: '+(typeof errMsg==='function'?errMsg(e):e.message))}
+    }catch(e){fail('Could not start Gateway: '+(typeof errMsg==='function'?errMsg(e):e.message),{endpoint:'/gateway/bot',method:'GET',httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null,discordMessage:e&&e.discordMessage||'',causeName:e&&e.causeName||'',causeMessage:e&&e.causeMessage||''})}
   }
   function stop(){
     stopped=true;connecting=false;connectionGeneration++;clearHeartbeat();

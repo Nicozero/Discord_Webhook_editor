@@ -38,8 +38,10 @@ async function api(path,a){
       const errorName=e&&e.name||'Error';
       const errorMessage=e&&e.message||'Unknown browser/network error';
       console.warn('[Discord API] Request failed before a response was received.',{endpoint:path,errorName,errorMessage});
-      if(errorName==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
-      throw Object.assign(new Error('network'),{net:true,causeName:errorName,causeMessage:errorMessage});
+      if(errorName==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true,causeName:errorName,causeMessage:errorMessage});
+      const error=Object.assign(new Error('network'),{net:true,causeName:errorName,causeMessage:errorMessage,endpoint:path});
+      if(typeof addActivity==='function')addActivity('Discord API request failed',errMsg(error),'bad',{endpoint:path,method:'GET',transport:'fetch',causeName:errorName,causeMessage:errorMessage});
+      throw error;
     }finally{clearTimeout(timer)}
     if(r.status===429){
       const j=await r.json().catch(()=>({}));
@@ -49,7 +51,15 @@ async function api(path,a){
       await new Promise(resolve=>setTimeout(resolve,delay+100));
       continue;
     }
-    if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
+    if(!r.ok){
+      const body=await r.json().catch(()=>null);
+      const discordMessage=body&&typeof body.message==='string'?body.message:'';
+      const discordCode=body&&body.code!==undefined?body.code:null;
+      const requestId=r.headers.get('x-discord-request-id')||r.headers.get('x-request-id')||'';
+      const error=Object.assign(new Error(discordMessage||('HTTP '+r.status)),{status:r.status,discordCode,discordMessage,endpoint:path,requestId});
+      if(typeof addActivity==='function')addActivity('Discord API request failed',errMsg(error),'bad',{endpoint:path,method:'GET',httpStatus:r.status,statusText:r.statusText||'',discordCode,discordMessage,requestId});
+      throw error;
+    }
     return r.json();
   }
   throw Object.assign(new Error('Discord rate limit persisted. Try again shortly.'),{status:429});
@@ -57,8 +67,8 @@ async function api(path,a){
 const errMsg=e=>{
   if(e&&e.net)return 'The browser could not complete the request to Discord. Open the GitHub Pages URL in a normal browser tab (not an embedded preview), then check your network, VPN/proxy/firewall, and browser extensions or ad blockers. For technical details, open Developer Tools and check Console and Network.';
   if(e&&e.timeout)return 'The Discord request timed out. Check your connection and try again.';
-  if(e&&e.status===401)return 'Discord rejected the token (401). Copy the whole token again.';
-  if(e&&e.status===403)return 'The token has no access to that (403). Check the bot permissions and channel access.';
+  if(e&&e.status===401)return 'Discord rejected the request (HTTP 401). Check the bot token.';
+  if(e&&e.status===403)return 'Discord denied this request (HTTP 403). '+(e.discordMessage||'Check the bot permissions and channel access.');
   return e&&e.message?e.message:'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.';
 };
 function applyCache(w){

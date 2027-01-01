@@ -50,8 +50,8 @@ async function send(){
   if(!w){addActivity('Not sent','No webhook selected. Add a webhook before sending.','bad');col.append(el('div',{class:'st err',text:'Not sent: add a webhook first with the + on the left.'}));$('log').append(row);$('feed').scrollTop=$('feed').scrollHeight;return}
   const st=el('div',{class:'st',text:''});row.classList.add('sending');$('log').append(row);unsent.set(row,w.url);
   const fd=new FormData();fd.append('payload_json',JSON.stringify(payload));m.files.forEach((f,i)=>fd.append('files['+i+']',f,f.name));
-  const fail=(text,diagnostic='')=>{
-    addActivity('Send failed',diagnostic||text,'bad');
+  const fail=(text,diagnostic='',details=null)=>{
+    addActivity('Send failed',diagnostic||text,'bad',details);
     st.className='st err';st.textContent=text;
     const retry=el('button',{text:'Retry',onclick:()=>{acts.remove();st.remove();row.classList.add('sending');post()}});
     const edit=el('button',{class:'ghost',text:'Edit',onclick:()=>{
@@ -75,8 +75,8 @@ async function send(){
       addTools(row,body,j.id,w.url,m.content,keep?rec:null,thread);
       if(usedName&&thread){opts.tid=thread;opts.tname='';opts.tags='';optsToForm();formToOpts()}
     }}
-    else{let raw='',t='';try{raw=await res.text();const j=JSON.parse(raw);t=j.message||JSON.stringify(j.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail)}
-  }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail)}
+    else{let raw='',t='',body=null;try{raw=await res.text();body=JSON.parse(raw);t=body.message||JSON.stringify(body.errors||'')}catch(e){t=raw}const detail=('HTTP '+res.status+(res.statusText?' '+res.statusText:'')+'\n'+(raw||t||'No response body')).slice(0,1800);fail('Failed ('+res.status+') '+(t||''),detail,{endpoint:'Webhook message send',method:'POST',httpStatus:res.status,statusText:res.statusText||'',discordCode:body&&body.code!==undefined?body.code:null,discordMessage:body&&body.message||'',responseBody:(raw||'No response body').slice(0,1600)})}
+  }catch(e){row.classList.remove('sending');const detail='Network/request error: '+(e&&e.message||'Unknown error')+(e&&e.timeout?' (timeout)':'')+(e&&e.net?' (network failure)':'');fail(e.timeout?'Request timed out. Check the channel before retrying in case the message already arrived.':'Could not reach Discord. Check your connection. If you retry, check the channel first in case it already arrived.',detail,{endpoint:'Webhook message send',method:'POST',transport:'fetch',causeName:e&&e.name||'',causeMessage:e&&e.message||''})}
   }
   // Dispatch the webhook request before touching the composer. This ordering
   // is intentional: a UI reset must never delay or prevent the network send.
@@ -113,7 +113,7 @@ async function restJson(method,target,body,authHeader,absolute){
   const headers={};if(body)headers['Content-Type']='application/json';if(authHeader)headers.Authorization=authHeader;
   const r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined});
   const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
-  if(!r.ok)throw Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status});
+  if(!r.ok){const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint:target});if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{endpoint:target,method,httpStatus:r.status,statusText:r.statusText||'',discordCode:error.discordCode,discordMessage:error.discordMessage});throw error;}
   return j;
 }
 const tStat=(m,bad)=>{const n=$('t_stat');n.style.color=bad?'var(--red)':'var(--green)';n.textContent=m};

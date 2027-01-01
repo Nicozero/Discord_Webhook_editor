@@ -49,7 +49,7 @@
     reconnectTimer=setTimeout(()=>{reconnectTimer=0;openSocket()},wait);
   };
   const clearSession=()=>{sessionId=null;resumeUrl=null;sequence=null;resumeNext=false};
-  const fail=(message)=>{stopped=true;connecting=false;clearHeartbeat();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;disconnectButton.disabled=true;connectButton.disabled=false;status.textContent=message};
+  const fail=(message,details=null)=>{stopped=true;connecting=false;clearHeartbeat();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;disconnectButton.disabled=true;connectButton.disabled=false;status.textContent=message;if(typeof addActivity==='function')addActivity('Gateway connection failed',message,'bad',details)};
   const openSocket=()=>{
     if(stopped||connecting)return;
     connecting=true;clearHeartbeat();
@@ -85,10 +85,10 @@
             sessionId=packet.d&&packet.d.session_id||null;
             resumeUrl=packet.d&&packet.d.resume_gateway_url||null;
             resumeNext=false;reconnectAttempt=0;
-            status.textContent='Live and connected. Listening for new messages…';
+            status.textContent='Live and connected. Listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway connected','Listening for new messages.','ok',{endpoint:'/gateway/bot',gatewayVersion:10});
           }else if(packet.t==='RESUMED'){
             resumeNext=false;reconnectAttempt=0;
-            status.textContent='Connection resumed. Missed events restored; listening for new messages…';
+            status.textContent='Connection resumed. Missed events restored; listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway session resumed','Live message delivery restored.','ok',{event:'RESUMED'});
           }else if(packet.t==='MESSAGE_CREATE'){
             const m=packet.d||{};
             if(m.channel_id===channelInput.value.trim())renderLiveMessage(m);
@@ -117,12 +117,13 @@
       clearHeartbeat();connecting=false;
       if(reconnectTimer)return;
       const code=event.code;
-      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.');return}
+      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.',{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});return}
       if(code===4010||code===4011||code===4012||code===4013||code===4014){
         const detail=code===4014?'Enable the requested privileged intent in the Developer Portal.':code===4013?'The requested Gateway intents are invalid.':'Discord rejected this Gateway configuration (close code '+code+').';
-        fail(detail);return;
+        fail(detail,{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});return;
       }
       if(code===4007||code===4009||code===1000||code===1001)clearSession();
+      if(code!==1000&&code!==1001&&typeof addActivity==='function')addActivity('Gateway disconnected','Connection closed; reconnect will be attempted.','pending',{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});
       scheduleReconnect(!!(sessionId&&resumeUrl));
     };
   };
@@ -153,7 +154,7 @@
       if(stopped)return;
       if(!gateway||typeof gateway.url!=='string'||!gateway.url.startsWith('wss://'))throw new Error('Discord did not return a secure Gateway URL.');
       gatewayUrl=gateway.url;resumeNext=false;clearSession();connecting=false;openSocket();
-    }catch(e){fail('Could not start Gateway: '+(typeof errMsg==='function'?errMsg(e):e.message))}
+    }catch(e){fail('Could not start Gateway: '+(typeof errMsg==='function'?errMsg(e):e.message),{endpoint:'/gateway/bot',method:'GET',httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null,discordMessage:e&&e.discordMessage||'',causeName:e&&e.causeName||'',causeMessage:e&&e.causeMessage||''})}
   }
   function stop(){
     stopped=true;connecting=false;connectionGeneration++;clearHeartbeat();

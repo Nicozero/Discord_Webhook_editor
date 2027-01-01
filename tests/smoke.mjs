@@ -41,6 +41,16 @@ assert.match(html, /Read Message History permissions/);
 assert.match(html, /flags:32768/);
 assert.match(html, /type:17,components/);
 assert.match(html, /type:10,content/);
+assert.match(html, /aria-label="General log"/);
+assert.match(html, /<span>General log<\/span>/);
+assert.match(html, /whsender_activity_log/);
+assert.match(html, /View details/);
+assert.match(html, /discordCode/);
+assert.match(html, /httpStatus:r\.status/);
+assert.match(html, /Gateway connection failed/);
+assert.match(html, /gatewayCloseCode:code/);
+assert.match(html, /responseBody:/);
+assert.match(html, /activity-details/);
 
 const validatorMatch = /function validWebhookUrl\(value\)\{\n[\s\S]*?\n\}/.exec(html);
 assert.ok(validatorMatch, 'webhook validator must exist');

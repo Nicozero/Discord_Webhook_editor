@@ -124,8 +124,8 @@
     const textTotal=blockRows.reduce((n,row)=>n+(row.dataset.separator?0:row.querySelector('textarea').value.length),0);if(textTotal>4000){v2Status.textContent='Text Display content is limited to 4,000 combined characters.';return}if(components.length>10){v2Status.textContent='This prototype uses one Container, which supports up to 10 child components.';return}
     const payload={flags:32768,components:[{type:17,components}]};
     sendV2.disabled=true;v2Status.textContent='Sending…';
-    try{await restJson('POST','/channels/'+channel+'/messages',payload,auth,false);v2Status.textContent='Components V2 message sent.'}
-    catch(e){v2Status.textContent=errMsg(e)}
+    try{await restJson('POST','/channels/'+channel+'/messages',payload,auth,false);v2Status.textContent='Components V2 message sent.';addActivity('Components V2 message sent','Channel '+channel,'ok',{endpoint:'/channels/'+channel+'/messages',method:'POST'})}
+    catch(e){v2Status.textContent=errMsg(e);addActivity('Components V2 send failed',errMsg(e),'bad',{endpoint:'/channels/'+channel+'/messages',method:'POST',httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null,discordMessage:e&&e.discordMessage||e&&e.message||''})}
     finally{sendV2.disabled=false}
   });
   v2Actions.append(button('Close',()=>v2.wrap.classList.remove('open')),sendV2);v2.dlg.append(v2Actions);

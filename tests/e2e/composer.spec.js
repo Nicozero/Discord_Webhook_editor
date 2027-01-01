@@ -404,7 +404,8 @@ test('rejected remembered bot token is cleared instead of treated as connected',
 });
 
 test('general log shows expandable Discord error diagnostics', async ({ page }) => {
-  await page.locator('#logbtn').click();
+  await page.locator('#setbtn').click();
+  await page.locator('#activityOpen').click();
   const panel = page.locator('#activityPanel');
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute('aria-label', 'General log');
@@ -459,7 +460,8 @@ test('General log captures raw HTTP error diagnostics without logging authorizat
   await page.evaluate(async () => {
     try { await api('/channels/123456789012345678/messages?limit=50','Bot test-secret-token',{operation:'Load recent channel history'}); } catch(e) {}
   });
-  await page.locator('#logbtn').click();
+  await page.locator('#setbtn').click();
+  await page.locator('#activityOpen').click();
   const entry=page.locator('.activity-item').first();
   await expect(entry).toContainText('Load recent channel history failed');
   await entry.locator('summary').click();
@@ -495,7 +497,8 @@ test('General log records rate-limit headers and successful retry', async ({ pag
   });
   await page.evaluate(async () => { await api('/channels/123456789012345678/messages?limit=50','Bot test-token',{operation:'Rate-limit test'}); });
   expect(attempts).toBe(2);
-  await page.locator('#logbtn').click();
+  await page.locator('#setbtn').click();
+  await page.locator('#activityOpen').click();
   const entry=page.locator('.activity-item').filter({hasText:'Rate-limit test rate limited; retrying'}).first();
   await expect(entry).toBeVisible();
   await entry.locator('summary').click();
@@ -511,7 +514,8 @@ test('General log redacts webhook tokens from REST endpoint paths', async ({ pag
   await page.evaluate(async url => {
     try { await restJson('PATCH',url,{name:'Test'},null,true); } catch(e) {}
   },webhookUrl);
-  await page.locator('#logbtn').click();
+  await page.locator('#setbtn').click();
+  await page.locator('#activityOpen').click();
   const entry=page.locator('.activity-item').first();
   await entry.locator('summary').click();
   const details=entry.locator('pre');

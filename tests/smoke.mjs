@@ -58,3 +58,8 @@ assert.equal(valid('https://discord.com:8443/api/webhooks/123456/token'), false)
 assert.equal(valid('https://attacker@discord.com/api/webhooks/123456/token'), false);
 
 console.log('Smoke tests passed: inline JS syntax, both token modes, bounded requests, and backup URL validation.');
+
+assert.match(html, /Live Gateway connection/);
+assert.match(html, /MESSAGE_CREATE/);
+assert.match(html, /HEARTBEAT_ACK|case 11/);
+assert.match(html, /resume_gateway_url/);

@@ -101,8 +101,8 @@
       const messages=await api(query,auth,{operation:older?'Load older channel history':'Load recent channel history'});
       if(!Array.isArray(messages))throw new Error('Discord returned an unexpected message list.');
       if(!older){chatMessages.replaceChildren();activeChannel=id;beforeId=''}
-      if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages,older);chatStatus.textContent='Loaded '+messages.length+' messages.'}
-      else chatStatus.textContent=older?'No older messages found.':'Discord returned an empty message list. Check the bot’s effective View Channel and Read Message History permissions. Discord documents that missing Read Message History can produce an empty list; Message Content intent affects message content fields, not whether this endpoint returns the list.';
+      if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages,older);chatStatus.textContent='Loaded '+messages.length+' messages. If content, embeds, attachments, components or poll fields are empty, check the app’s Message Content privileged intent; it also applies to HTTP API responses.'}
+      else chatStatus.textContent=older?'No older messages found.':'Discord returned an empty message list. Check the bot’s effective View Channel and Read Message History permissions; missing Read Message History can produce an empty list. Message Content intent affects content, embeds, attachments, components and poll fields across REST and Gateway responses, but does not make this message list empty.';
       olderButton.hidden=messages.length<50;
     }catch(e){chatStatus.textContent=errMsg(e)}
     finally{loading=false}

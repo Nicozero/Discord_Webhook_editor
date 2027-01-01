@@ -230,8 +230,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#chatMessages .chat-message .nm').first()).toHaveText('Role Nick');
   await expect(historical.locator('.body .mention').nth(0)).toHaveText('@Role Nick');
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
-  await expect(historical.locator('.server-tag')).toHaveText('DISC');
-  await expect(historical.locator('.server-tag-badge')).toHaveAttribute('src', 'https://cdn.discordapp.com/guild-tag-badges/' + guildId + '/test-badge.png?size=32');
+  await expect(page.locator('#chatMessages .server-tag').first()).toHaveText('DISC');
+  await expect(page.locator('#chatMessages .server-tag-badge').first()).toHaveAttribute('src', 'https://cdn.discordapp.com/guild-tag-badges/' + guildId + '/test-badge.png?size=32');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 

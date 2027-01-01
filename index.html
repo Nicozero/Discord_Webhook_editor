@@ -836,7 +836,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.caaad1f9a37911e1">DEV BUILD 2027.01.02.caaad1f9a37911e1</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.4ce77536a8f57d8c">DEV BUILD 2027.01.02.4ce77536a8f57d8c</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3084,7 +3084,9 @@ $('impfile').onchange=async e=>{
   }
   function serverTagFor(m){
     const member=memberFor(m),author=m.author||{},user=member&&member.user;
-    const primary=author.primary_guild||(user&&user.primary_guild);
+    const knownAuthor=author.primary_guild?author:[...records.values()].map(item=>item.author).find(candidate=>candidate&&candidate.id===author.id&&candidate.primary_guild);
+    const cachedUser=users.get(author.id);
+    const primary=(knownAuthor&&knownAuthor.primary_guild)||(user&&user.primary_guild)||(cachedUser&&cachedUser.primary_guild);
     return primary&&primary.identity_enabled===true&&primary.identity_guild_id&&primary.tag?primary:null;
   }
   function attachWebhookActions(row,m){

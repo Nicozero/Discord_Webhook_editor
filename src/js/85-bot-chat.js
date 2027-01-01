@@ -108,7 +108,9 @@
   }
   function serverTagFor(m){
     const member=memberFor(m),author=m.author||{},user=member&&member.user;
-    const primary=author.primary_guild||(user&&user.primary_guild);
+    const knownAuthor=author.primary_guild?author:[...records.values()].map(item=>item.author).find(candidate=>candidate&&candidate.id===author.id&&candidate.primary_guild);
+    const cachedUser=users.get(author.id);
+    const primary=(knownAuthor&&knownAuthor.primary_guild)||(user&&user.primary_guild)||(cachedUser&&cachedUser.primary_guild);
     return primary&&primary.identity_enabled===true&&primary.identity_guild_id&&primary.tag?primary:null;
   }
   function attachWebhookActions(row,m){

@@ -141,8 +141,8 @@ const errMsg=e=>{
   if(e&&e.net)return 'The browser could not complete the request to Discord. Open the GitHub Pages URL in a normal browser tab (not an embedded preview), then check your network, VPN/proxy/firewall, and browser extensions or ad blockers. For technical details, open Developer Tools and check Console and Network.';
   if(e&&e.timeout)return 'The request timed out before Discord returned an HTTP response. Check your connection and try again.';
   if(e&&e.status===429)return 'Discord rate limited this request (HTTP 429). '+(e.retryAfterSeconds?'Wait '+e.retryAfterSeconds+' seconds before retrying. ':'')+(e.rateLimitGlobal?'This is a global rate limit.':'Check the rate-limit scope in General Log.');
-  if(e&&e.status===401)return 'Discord rejected the authorization (HTTP 401). Reconnect with a valid token.';
-  if(e&&e.status===403)return 'Discord returned HTTP 403 (Forbidden): this authorization cannot access the requested resource. '+(e.discordMessage||'Check the effective channel permissions and resource access. See response details in General Log.');
+  if(e&&e.status===401)return 'Discord rejected the token or authorization (HTTP 401). Reconnect with a valid token.';
+  if(e&&e.status===403)return 'Discord denied this request (HTTP 403). '+(e.discordMessage||'Check permissions and channel access. See response details in General Log.');
   return e&&e.message?e.message:'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.';
 };
 function applyCache(w){

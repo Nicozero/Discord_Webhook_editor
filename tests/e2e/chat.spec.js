@@ -261,6 +261,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   });
   await expect.poll(() => olderRequests).toBe(1);
   await expect(page.locator('#chatMessages')).toContainText('Older history message');
+  const refreshCountBeforePull = historyRequests;
   await page.locator('#chatMessages').evaluate(el => {
     el.scrollTop = 0;
     const point = new Touch({ identifier: 1, target: el, clientX: 20, clientY: 100 });
@@ -269,7 +270,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
     el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [moved], changedTouches: [moved] }));
     el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [moved] }));
   });
-  await expect.poll(() => historyRequests).toBe(1);
+  await expect.poll(() => historyRequests).toBe(refreshCountBeforePull + 1);
 
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);

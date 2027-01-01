@@ -106,6 +106,69 @@
       else if(c.type===13&&c.file&&c.file.url)appendAttachment(col,{url:c.file.url,filename:c.file.filename||'File'});
     });
   }
+  function serverTagFor(m){
+    const member=memberFor(m),author=m.author||{},user=member&&member.user;
+    const primary=author.primary_guild||(user&&user.primary_guild);
+    return primary&&primary.identity_enabled===true&&primary.identity_guild_id&&primary.tag?primary:null;
+  }
+  function attachWebhookActions(row,m){
+    const webhook=selected(),url=webhook&&webhook.url||'',match=/\/webhooks\/(\d+)\/([^/?#]+)/.exec(url);
+    if(!m.webhook_id||!match||match[1]!==m.webhook_id||typeof openSheet!=='function')return;
+    const endpoint=url.replace(/\/+$/,'');
+    const cached=Array.isArray(msgDB)?msgDB.find(item=>item.id===m.id):null;
+    const flash=text=>{
+      const col=row.querySelector('.col');if(!col)return;
+      const note=el('div',{class:'chat-action-status',text});
+      col.append(note);setTimeout(()=>note.remove(),4000);
+    };
+    const edit=()=>{
+      if(cached&&typeof loadEdit==='function'){loadEdit(cached,endpoint+'/messages/'+m.id,cached.thread||'');return}
+      const col=row.querySelector('.col');if(!col)return;
+      const body=col.querySelector('.body');
+      const textarea=el('textarea',{class:'chat-inline-edit',rows:'3'});textarea.value=m.content||'';
+      const save=el('button',{type:'button',text:'Save'}),cancel=el('button',{type:'button',class:'ghost',text:'Cancel'}),status=el('span',{class:'chat-action-status'});
+      const actions=el('div',{class:'chat-inline-actions'},save,cancel,status);
+      const editor=el('div',{class:'chat-inline-editor'},textarea,actions);
+      if(body){body.after(editor);body.hidden=true}else col.append(editor);
+      cancel.onclick=()=>{editor.remove();if(body)body.hidden=false};
+      save.onclick=async()=>{
+        save.disabled=true;status.textContent='Saving…';
+        try{
+          const response=await fetch(endpoint+'/messages/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:textarea.value})});
+          if(!response.ok){status.textContent='Could not edit ('+response.status+').';save.disabled=false;return}
+          const updated=await response.json();editor.remove();if(body)body.hidden=false;mergeMessage(updated);
+        }catch(e){status.textContent='Could not reach Discord.';save.disabled=false}
+      };
+    };
+    const del=async()=>{
+      try{
+        const response=await fetch(endpoint+'/messages/'+m.id,{method:'DELETE'});
+        if(response.ok||response.status===204)applyDelete(m.id);
+        else flash('Could not delete the message ('+response.status+').');
+      }catch(e){flash('Could not reach Discord.')}
+    };
+    const refresh=async()=>{
+      try{
+        const response=await fetch(endpoint+'/messages/'+m.id);
+        if(!response.ok){flash('Could not refresh the message ('+response.status+').');return}
+        mergeMessage(await response.json());
+      }catch(e){flash('Could not reach Discord.')}
+    };
+    row._act={edit,del,copy:()=>m.content||'',refresh};
+    row.addEventListener('contextmenu',event=>{event.preventDefault();if(row._act)openSheet(row)});
+    let holdTimer=0,holdX=0,holdY=0;
+    row.addEventListener('touchstart',event=>{
+      if(!row._act||!event.touches||!event.touches[0])return;
+      holdX=event.touches[0].clientX;holdY=event.touches[0].clientY;
+      holdTimer=setTimeout(()=>{holdTimer=0;if(row.isConnected&&row._act)openSheet(row)},500);
+    },{passive:true});
+    const cancelHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0}};
+    row.addEventListener('touchmove',event=>{
+      const point=event.touches&&event.touches[0];
+      if(point&&(Math.abs(point.clientX-holdX)>12||Math.abs(point.clientY-holdY)>12))cancelHold();
+    },{passive:true});
+    ['touchend','touchcancel'].forEach(type=>row.addEventListener(type,cancelHold,{passive:true}));
+  }
   function renderOne(m,previous){
     const author=m.author||{},member=memberFor(m),role=roleFor(m),roleName=role&&role.name&&role.id!==activeGuild?role.name:'';
     const name=(member&&member.nick)||author.global_name||author.username||author.name||'Unknown user';
@@ -120,6 +183,12 @@
       const color=roleColor(role);if(color)nm.style.color=color;
       head.append(nm);
       if(roleName){const rb=badge(roleName,'role');if(color){rb.style.backgroundColor=color+'22';rb.style.color=color}head.append(rb)}
+      const serverTag=serverTagFor(m);
+      if(serverTag){
+        const tag=badge(serverTag.tag,'server-tag');tag.title='Server tag';
+        if(serverTag.badge)tag.prepend(el('img',{class:'server-tag-badge',src:'https://cdn.discordapp.com/guild-tag-badges/'+serverTag.identity_guild_id+'/'+serverTag.badge+'.png?size=32',alt:''}));
+        head.append(tag);
+      }
       const isApp=!!(m.webhook_id||m.application_id||m.application||author.bot);
       if(isApp){
         const webhook=selected()&&selected().url||'',match=/\/api(?:\/v\d+)?\/webhooks\/(\d+)/.exec(webhook);
@@ -142,6 +211,7 @@
       (m.stickers||[]).forEach(s=>{if(s.name)col.append(el('div',{class:'chat-sticker',text:'Sticker: '+s.name}))});
     }
     row.append(col);
+    attachWebhookActions(row,m);
     return{row,key,ts:stamp};
   }
   function renderMessages(keepPosition){
@@ -244,7 +314,7 @@
     pullIndicator.classList.toggle('ready',pullDistance>=PULL_REFRESH_THRESHOLD);
   };
   messages.addEventListener('touchstart',e=>{
-    if(liveConnected||refreshingLatest||messages.scrollTop>0||!e.touches||!e.touches[0])return;
+    if(refreshingLatest||messages.scrollTop>0||!e.touches||!e.touches[0])return;
     pullStartY=e.touches[0].clientY;pullDistance=0;pullActive=true;paintPull();
   },{passive:true});
   messages.addEventListener('touchmove',e=>{
@@ -256,7 +326,7 @@
   },{passive:false});
   messages.addEventListener('touchend',async()=>{
     if(!pullActive)return;
-    const shouldRefresh=pullDistance>=PULL_REFRESH_THRESHOLD&&!liveConnected&&!refreshingLatest;
+    const shouldRefresh=pullDistance>=PULL_REFRESH_THRESHOLD&&!refreshingLatest;
     pullActive=false;pullDistance=0;
     if(shouldRefresh){pullRefreshing=true;paintPull();await refreshLatest();pullRefreshing=false;}
     paintPull();
@@ -305,7 +375,8 @@
     button.setAttribute('aria-label',button.title);
   });
   const composer=$('message'),mentionPicker=$('mentionPicker');
-  function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren()}}
+  let mentionRequestId=0;
+  function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren()}}
   function paintMentionPicker(){
     if(!mentionPicker)return;
     mentionPicker.replaceChildren();
@@ -323,24 +394,51 @@
     if(typeof updatePreview==='function')updatePreview();
   }
   async function refreshMentionSuggestions(){
+    const requestId=++mentionRequestId;
     if(!composer||!mentionPicker||!botReady()||!activeGuild)return closeMentionPicker();
-    const selection=window.getSelection();if(!selection||!selection.rangeCount||!composer.contains(selection.anchorNode))return closeMentionPicker();
-    const range=selection.getRangeAt(0);if(!range.collapsed||!range.startContainer||range.startContainer.nodeType!==Node.TEXT_NODE)return closeMentionPicker();
-    const before=range.startContainer.textContent.slice(0,range.startOffset),match=/@([\w .-]{0,32})$/.exec(before);
+    const selection=window.getSelection();
+    if(!selection||!selection.rangeCount||!composer.contains(selection.anchorNode))return closeMentionPicker();
+    const caret=selection.getRangeAt(0);
+    if(!caret.collapsed)return closeMentionPicker();
+    const prefix=caret.cloneRange();
+    prefix.selectNodeContents(composer);
+    try{prefix.setEnd(caret.startContainer,caret.startOffset)}catch(e){return closeMentionPicker()}
+    const before=prefix.toString(),match=/@([\p{L}\p{N}_ .-]{0,32})$/u.exec(before);
     if(!match)return closeMentionPicker();
-    mentionRange=range.cloneRange();mentionRange.setStart(range.startContainer,range.startOffset-match[0].length);
-    const query=match[1].trim().toLowerCase(),roles=[...(rolesByGuild.get(activeGuild)||new Map()).values()].filter(r=>r.id!==activeGuild&&r.name.toLowerCase().includes(query)).sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6).map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));
+    const startOffset=before.length-match[0].length;
+    const walker=document.createTreeWalker(composer,NodeFilter.SHOW_TEXT);
+    let node,remaining=startOffset,startNode=null,startNodeOffset=0;
+    while((node=walker.nextNode())){
+      const length=node.textContent.length;
+      if(remaining<=length){startNode=node;startNodeOffset=remaining;break}
+      remaining-=length;
+    }
+    if(!startNode)return closeMentionPicker();
+    const replacement=document.createRange();
+    replacement.setStart(startNode,startNodeOffset);
+    replacement.setEnd(caret.startContainer,caret.startOffset);
+    mentionRange=replacement;
+    const query=match[1].trim().toLowerCase();
+    const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
+    const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&r.name.toLowerCase().includes(query))
+      .sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6)
+      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));
     let people=[];
     if(query.length>=1){
-      try{const found=await api('/guilds/'+activeGuild+'/members/search?query='+encodeURIComponent(query)+'&limit=8',auth);if(Array.isArray(found)){
-        found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-        people=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>'}));
-      }}catch(e){}
+      try{
+        const found=await api('/guilds/'+activeGuild+'/members/search?query='+encodeURIComponent(query)+'&limit=8',auth);
+        if(requestId!==mentionRequestId)return;
+        if(Array.isArray(found)){
+          found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
+          people=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>'}));
+        }
+      }catch(e){if(requestId!==mentionRequestId)return}
     }
+    if(requestId!==mentionRequestId)return;
     mentionItems=[...people,...roles].slice(0,8);mentionIndex=0;paintMentionPicker();
   }
   if(composer){
-    composer.addEventListener('input',()=>{if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=setTimeout(refreshMentionSuggestions,180)});
+    composer.addEventListener('input',()=>{if(mentionTimer)clearTimeout(mentionTimer);mentionRequestId++;mentionTimer=setTimeout(refreshMentionSuggestions,100)});
     composer.addEventListener('keydown',e=>{
       if(mentionPicker&&!mentionPicker.hidden&&mentionItems.length){
         if(e.key==='ArrowDown'){e.preventDefault();mentionIndex=(mentionIndex+1)%mentionItems.length;paintMentionPicker()}

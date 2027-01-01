@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('bot chat toggles Gateway and refreshes only while disconnected near the latest messages', async ({ page }) => {
+test('bot chat refreshes by pull, resolves mentions, displays server tags and restores webhook context actions', async ({ page }) => {
   const guildId = '123456789012345678';
   const channelId = '223456789012345678';
   const roleId = '323456789012345678';
@@ -11,7 +11,7 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
       id: '623456789012345678',
       channel_id: channelId,
       guild_id: guildId,
-      author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
+      author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false, primary_guild: { identity_guild_id: guildId, identity_enabled: true, tag: 'DISC', badge: 'test-badge' } },
       content: 'Historical message <@423456789012345678> <@&323456789012345678>',
       timestamp: '2027-01-01T10:00:00.000Z',
       edited_timestamp: '2027-01-01T10:01:00.000Z',
@@ -128,6 +128,18 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
     };
   }, { guildId, channelId });
 
+  await page.route('https://discord.com/api/webhooks/923456789012345678/fake-webhook-token/messages/**', async route => {
+    const method = route.request().method();
+    if (method === 'PATCH') {
+      const body = route.request().postDataJSON();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...history[2], ...body, edited_timestamp: '2027-01-02T02:00:00.000Z' }) });
+    } else if (method === 'DELETE') {
+      await route.fulfill({ status: 204, body: '' });
+    } else {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(history[2]) });
+    }
+  });
+
   await page.route('https://discord-webhook-editor-rest-proxy.nicozeronico.workers.dev/api/v10/**', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -191,8 +203,15 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
+  const connectedRequestCount = historyRequests;
+  await page.locator('#chatMessages').evaluate(el => {
+    const touch = (type, y) => { const point = new Touch({ identifier: 3, target: el, clientX: 20, clientY: y }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] })); };
+    el.scrollTop = 0; touch('touchstart', 100); touch('touchmove', 190); touch('touchend', 190);
+  });
+  await expect.poll(() => historyRequests).toBe(connectedRequestCount + 1);
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);
-  await page.locator('#message').fill('@Role');
+  await page.locator('#message').click();
+  await page.locator('#message').pressSequentially('@Role');
   await expect(page.locator('#mentionPicker')).toBeVisible();
   await expect(page.locator('#mentionPicker')).toContainText('@Role Nick · Member');
   await page.locator('#message').press('Enter');
@@ -211,6 +230,8 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatMessages .chat-message .nm').first()).toHaveText('Role Nick');
   await expect(historical.locator('.body .mention').nth(0)).toHaveText('@Role Nick');
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
+  await expect(historical.locator('.server-tag')).toHaveText('DISC');
+  await expect(historical.locator('.server-tag-badge')).toHaveAttribute('src', 'https://cdn.discordapp.com/guild-tag-badges/' + guildId + '/test-badge.png?size=32');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 
@@ -273,4 +294,21 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
   await expect(page.locator('#chatMessages .chat-deleted')).toHaveCount(1);
+
+  const webhookMessage = page.locator('#chatMessages .chat-message').filter({ hasText: 'Editable webhook message' });
+  await webhookMessage.click({ button: 'right' });
+  await expect(page.locator('#mSheet')).toHaveClass(/open/);
+  await expect(page.locator('#sheetlist')).toContainText('Edit Message');
+  await expect(page.locator('#sheetlist')).toContainText('Delete Message');
+  await page.locator('#sheetlist').getByText('Edit Message').click();
+  const chatEditor = page.locator('#chatMessages .chat-inline-edit');
+  await expect(chatEditor).toBeVisible();
+  await chatEditor.fill('Edited from chat context menu');
+  await page.locator('#chatMessages .chat-inline-actions').getByText('Save').click();
+  await expect(page.locator('#chatMessages')).toContainText('Edited from chat context menu');
+  await page.locator('#chatMessages .chat-message').filter({ hasText: 'Edited from chat context menu' }).click({ button: 'right' });
+  await page.locator('#sheetlist').getByText('Delete Message').click();
+  await expect(page.locator('#mDelete')).toHaveClass(/open/);
+  await page.locator('#delgo').click();
+  await expect(page.locator('#chatMessages .chat-deleted')).toHaveCount(2);
 });

@@ -564,3 +564,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
  #mobileEditorContent .editor-section>button,#mobileEditorContent .editor-danger button{min-height:42px}
  #mobileEditorContent #p_multi{width:20px;height:20px}
 }
+
+/* development build stamp */
+.build-version{position:fixed;right:8px;bottom:3px;z-index:1000;padding:2px 6px;border:1px solid var(--line);border-radius:4px;background:#1e1f22;color:var(--muted);font:10px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;pointer-events:none;opacity:.88}

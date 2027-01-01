@@ -854,7 +854,10 @@ function loadUni(){
   UNI=Object.keys(EMOJI_DATA).map(k=>({name:k,ic:CAT_ICONS[k],list:EMOJI_DATA[k].split('\n').map(l=>{const i=l.indexOf('\t');return{c:l.slice(0,i),n:l.slice(i+1)}})}));
   return UNI;
 }
-let RGI=null;try{RGI=new RegExp('^\\p{RGI_Emoji}$','v')}catch(e){}
+let RGI=null;try{RGI=new RegExp('^\\p{RGI_Emoji}</script>
+</body>
+</html>
+,'v')}catch(e){}
 const baseTone=new Map(),toneCache=new Map();
 function toneBase(ch){let v=baseTone.get(ch);if(v===undefined){v=/^\p{Emoji_Modifier_Base}/u.test(ch);baseTone.set(ch,v)}return v}
 function withTone(ch,tone){
@@ -2673,7 +2676,7 @@ $('impfile').onchange=async e=>{
   const chatActions=document.createElement('div');chatActions.className='proto-actions';chat.dlg.append(chatActions);
   let beforeId='',activeChannel='',loading=false;
   const renderChatMessages=(items,prepend=false)=>{const fragment=document.createDocumentFragment();items.slice().reverse().forEach(m=>{
-    const row=document.createElement('article');row.className='proto-message';
+    const row=document.createElement('article');row.className='proto-message';row.dataset.messageId=m.id;
     const avatar=document.createElement('img');avatar.alt='';avatar.loading='lazy';
     const av=m.author&&m.author.avatar;
     avatar.src=av?'https://cdn.discordapp.com/avatars/'+m.author.id+'/'+av+'.png?size=64':'https://cdn.discordapp.com/embed/avatars/0.png';
@@ -2763,6 +2766,176 @@ $('impfile').onchange=async e=>{
   $('tokforget').addEventListener('click',()=>{$('upsub').textContent='Webhook mode · connect a bot for chat history and Components V2'});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
 })();
-</script>
+/* ---------- experimental Gateway live chat ---------- */
+(()=>{
+  const dialog=document.querySelector('#proto-chat .proto-dialog');
+  if(!dialog)return;
+  const children=[...dialog.children];
+  const channelIndex=children.findIndex(node=>node.tagName==='INPUT');
+  const channelInput=channelIndex>=0?children[channelIndex]:null;
+  const messages=channelIndex>=0?children[channelIndex+1]:null;
+  if(!channelInput||!messages)return;
+
+  const panel=document.createElement('section');
+  panel.className='proto-gateway';
+  panel.style.cssText='border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:12px';
+  const heading=document.createElement('strong');heading.textContent='Live Gateway connection';
+  const help=document.createElement('p');help.className='hint';help.textContent='Connect while this page is open to receive new messages in real time. Recent history still loads through REST.';
+  const intentLabel=document.createElement('label');intentLabel.className='proto-remember';
+  const contentIntent=document.createElement('input');contentIntent.type='checkbox';contentIntent.id='proto-message-content-intent';
+  const intentText=document.createElement('span');intentText.textContent='Request Message Content intent (enable it in the Developer Portal first)';
+  intentLabel.append(contentIntent,intentText);
+  const status=document.createElement('div');status.className='proto-status';status.textContent='Not connected.';
+  const actions=document.createElement('div');actions.className='proto-actions';
+  const makeButton=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='proto-btn';b.textContent=label;b.addEventListener('click',fn);return b};
+  const connectButton=makeButton('Connect live',start);
+  const disconnectButton=makeButton('Disconnect',stop);disconnectButton.disabled=true;
+  actions.append(disconnectButton,connectButton);
+  panel.append(heading,help,intentLabel,status,actions);
+  messages.insertAdjacentElement('beforebegin',panel);
+
+  let socket=null,heartbeatTimer=0,firstHeartbeatTimer=0,reconnectTimer=0;
+  let heartbeatInterval=0,heartbeatOutstanding=false,sequence=null,sessionId=null,resumeUrl=null,gatewayUrl=null;
+  let stopped=true,connecting=false,resumeNext=false,reconnectAttempt=0,connectionGeneration=0;
+  const GUILDS=1,GUILD_MESSAGES=512,MESSAGE_CONTENT=32768;
+  const clearHeartbeat=()=>{
+    if(heartbeatTimer)clearInterval(heartbeatTimer);
+    if(firstHeartbeatTimer)clearTimeout(firstHeartbeatTimer);
+    heartbeatTimer=firstHeartbeatTimer=0;heartbeatOutstanding=false;heartbeatInterval=0;
+  };
+  const send=(op,d)=>{if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({op,d}))};
+  const heartbeat=()=>{
+    if(!socket||socket.readyState!==WebSocket.OPEN)return;
+    if(heartbeatOutstanding){status.textContent='Gateway heartbeat acknowledgement timed out. Reconnecting…';try{socket.close(4000,'Heartbeat acknowledgement timeout')}catch(e){}return}
+    heartbeatOutstanding=true;send(1,sequence);
+  };
+  const scheduleReconnect=(resume,delay)=>{
+    if(stopped||reconnectTimer)return;
+    resumeNext=!!resume;
+    const wait=delay===undefined?Math.min(1000*Math.pow(2,reconnectAttempt++),30000):delay;
+    status.textContent='Disconnected. Reconnecting in '+Math.ceil(wait/1000)+'s…';
+    reconnectTimer=setTimeout(()=>{reconnectTimer=0;openSocket()},wait);
+  };
+  const clearSession=()=>{sessionId=null;resumeUrl=null;sequence=null;resumeNext=false};
+  const fail=(message)=>{stopped=true;connecting=false;clearHeartbeat();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;disconnectButton.disabled=true;connectButton.disabled=false;status.textContent=message};
+  const openSocket=()=>{
+    if(stopped||connecting)return;
+    connecting=true;clearHeartbeat();
+    const generation=++connectionGeneration;
+    const base=(resumeNext&&sessionId&&resumeUrl)?resumeUrl:gatewayUrl;
+    if(!base){fail('Discord did not provide a Gateway URL.');return}
+    let url;
+    try{url=new URL(base);url.searchParams.set('v','10');url.searchParams.set('encoding','json')}catch(e){fail('Discord returned an invalid Gateway URL.');return}
+    status.textContent=resumeNext&&sessionId?'Reconnecting and resuming…':'Connecting to Discord Gateway…';
+    try{socket=new WebSocket(url.toString())}catch(e){connecting=false;scheduleReconnect(!!(sessionId&&resumeUrl));return}
+    const current=socket;
+    current.onopen=()=>{if(generation!==connectionGeneration||stopped)return;connecting=false;status.textContent='Gateway connected; waiting for Hello…'};
+    current.onmessage=event=>{
+      if(generation!==connectionGeneration||stopped)return;
+      let packet;try{packet=JSON.parse(event.data)}catch(e){status.textContent='Received an unreadable Gateway packet.';return}
+      if(packet.s!==undefined&&packet.s!==null)sequence=packet.s;
+      switch(packet.op){
+        case 10:{
+          heartbeatInterval=Number(packet.d&&packet.d.heartbeat_interval)||0;
+          if(!heartbeatInterval){fail('Gateway Hello did not include a heartbeat interval.');try{current.close(4002,'Missing heartbeat interval')}catch(e){}return}
+          clearHeartbeat();
+          firstHeartbeatTimer=setTimeout(heartbeat,Math.random()*heartbeatInterval);
+          heartbeatTimer=setInterval(heartbeat,heartbeatInterval);
+          if(resumeNext&&sessionId&&resumeUrl){
+            send(6,{token:rawTok,session_id:sessionId,seq:sequence});
+          }else{
+            const intents=GUILDS|GUILD_MESSAGES|(contentIntent.checked?MESSAGE_CONTENT:0);
+            send(2,{token:rawTok,intents,properties:{os:'browser',browser:'Discord Webhook Editor',device:'Discord Webhook Editor'}});
+          }
+          break;
+        }
+        case 0:{
+          if(packet.t==='READY'){
+            sessionId=packet.d&&packet.d.session_id||null;
+            resumeUrl=packet.d&&packet.d.resume_gateway_url||null;
+            resumeNext=false;reconnectAttempt=0;
+            status.textContent='Live and connected. Listening for new messages…';
+          }else if(packet.t==='RESUMED'){
+            resumeNext=false;reconnectAttempt=0;
+            status.textContent='Connection resumed. Missed events restored; listening for new messages…';
+          }else if(packet.t==='MESSAGE_CREATE'){
+            const m=packet.d||{};
+            if(m.channel_id===channelInput.value.trim())renderLiveMessage(m);
+          }
+          break;
+        }
+        case 1:heartbeat();break;
+        case 7:
+          status.textContent='Discord requested a reconnect…';
+          try{current.close(4000,'Gateway requested reconnect')}catch(e){}
+          scheduleReconnect(!!(sessionId&&resumeUrl),250);
+          break;
+        case 9:
+          if(packet.d===true){status.textContent='Gateway asked to retry the current session…';scheduleReconnect(!!(sessionId&&resumeUrl),1500+Math.random()*3500)}
+          else{clearSession();status.textContent='Gateway session expired. Starting a fresh session…';scheduleReconnect(false,1500+Math.random()*3500)}
+          try{current.close(4000,'Invalid session')}catch(e){}
+          break;
+        case 11:heartbeatOutstanding=false;break;
+      }
+    };
+    current.onerror=()=>{if(generation===connectionGeneration&&!stopped)status.textContent='Gateway network error; waiting for reconnect…'};
+    current.onclose=event=>{
+      if(generation!==connectionGeneration||stopped)return;
+      clearHeartbeat();connecting=false;
+      if(reconnectTimer)return;
+      const code=event.code;
+      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.');return}
+      if(code===4010||code===4011||code===4012||code===4013||code===4014){
+        const detail=code===4014?'Enable the requested privileged intent in the Developer Portal.':code===4013?'The requested Gateway intents are invalid.':'Discord rejected this Gateway configuration (close code '+code+').';
+        fail(detail);return;
+      }
+      if(code===4007||code===4009||code===1000||code===1001)clearSession();
+      scheduleReconnect(!!(sessionId&&resumeUrl));
+    };
+  };
+
+  function renderLiveMessage(m){
+    if(!m.id||[...messages.querySelectorAll('[data-message-id]')].some(row=>row.dataset.messageId===m.id))return;
+    const row=document.createElement('article');row.className='proto-message';row.dataset.messageId=m.id;
+    const avatar=document.createElement('img');avatar.alt='';avatar.loading='lazy';
+    const author=m.author||{},av=author.avatar;
+    avatar.src=av?'https://cdn.discordapp.com/avatars/'+author.id+'/'+av+'.png?size=64':'https://cdn.discordapp.com/embed/avatars/0.png';
+    const body=document.createElement('div'),head=document.createElement('div'),name=document.createElement('strong'),time=document.createElement('time');
+    name.textContent=author.global_name||author.username||'Unknown user';
+    time.textContent=m.timestamp?new Date(m.timestamp).toLocaleString():'';
+    head.append(name,time);body.append(head);
+    const content=document.createElement('p');
+    content.textContent=m.content||((m.attachments||[]).length?'[Attachment]':'[Message content unavailable — check Message Content intent]');body.append(content);
+    (m.attachments||[]).forEach(a=>{const link=document.createElement('a');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='📎 '+(a.filename||'Attachment');link.style.display='block';link.style.fontSize='12px';body.append(link)});
+    row.append(avatar,body);messages.append(row);
+  }
+  async function start(){
+    if(stopped===false)return;
+    if(!auth||!auth.startsWith('Bot ')||!rawTok){status.textContent='Connect a bot token first. User-token sessions cannot use the Gateway bot connection.';return}
+    const channel=channelInput.value.trim();
+    if(!/^\d{17,20}$/.test(channel)){status.textContent='Enter a valid channel ID before connecting.';return}
+    stopped=false;connecting=true;connectButton.disabled=true;disconnectButton.disabled=false;status.textContent='Requesting Gateway URL…';
+    try{
+      const gateway=await api('/gateway/bot',auth);
+      if(stopped)return;
+      if(!gateway||typeof gateway.url!=='string'||!gateway.url.startsWith('wss://'))throw new Error('Discord did not return a secure Gateway URL.');
+      gatewayUrl=gateway.url;resumeNext=false;clearSession();openSocket();
+    }catch(e){fail('Could not start Gateway: '+(typeof errMsg==='function'?errMsg(e):e.message))}
+  }
+  function stop(){
+    stopped=true;connecting=false;connectionGeneration++;clearHeartbeat();
+    if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;
+    clearSession();gatewayUrl=null;reconnectAttempt=0;
+    const current=socket;socket=null;
+    if(current&&current.readyState<2){try{current.close(1000,'User disconnected')}catch(e){}}
+    disconnectButton.disabled=true;connectButton.disabled=false;status.textContent='Disconnected.';
+  }
+  const forget=document.getElementById('tokforget');
+  if(forget)forget.addEventListener('click',stop);
+  const mode=document.getElementById('toktype');
+  if(mode)mode.addEventListener('change',()=>{if(mode.value==='user'&&!stopped)stop()});
+  window.addEventListener('pagehide',stop,{once:true});
+  window.addEventListener('beforeunload',stop,{once:true});
+})();</script>
 </body>
 </html>

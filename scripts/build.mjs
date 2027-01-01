@@ -12,6 +12,7 @@ const jsFiles = [
   'src/js/60-files-emoji.js',
   'src/js/70-messaging.js',
   'src/js/80-bot-chat-v2.js',
+  'src/js/85-bot-chat.js',
   'src/js/90-gateway-live.js'
 ];
 const js = jsFiles.map(path => readFileSync(path, 'utf8')).join('');

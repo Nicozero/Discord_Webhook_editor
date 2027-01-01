@@ -103,3 +103,12 @@ assert.match(html, /id="build-version"/);
 assert.match(html, /DEV BUILD 2027\.01\.01\.1/);
 assert.match(html, /MAX_RECONNECT_ATTEMPTS=8/);
 assert.match(html, /heartbeatInterval=helloInterval/);
+
+assert.match(html, /id="chatView"/);
+assert.match(html, /id="chatMessages"/);
+assert.match(html, /id="chatbtn"/);
+assert.match(html, /whsender:message-create/);
+assert.match(html, /whsender:message-update/);
+assert.match(html, /whsender:message-delete-bulk/);
+assert.match(html, /chat-badge/);
+assert.match(html, /roleColor/);

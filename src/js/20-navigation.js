@@ -137,7 +137,7 @@ async function saveEdit(m){
     Object.assign(rec,body,{edited:true});delete rec.embed;saveMsgs();stopEdit();renderFeed();updatePreview();
   }catch(e){say('Could not reach Discord. Your changes are still here.')}
 }
-function renderAll(){store.webhooks.forEach(applyCache);renderRail();renderChans();renderHeader();renderIdentity();const w=curWh();if((w&&w.url)!==feedUrl){
+function renderAll(){store.webhooks.forEach(applyCache);renderRail();renderChans();renderHeader();renderIdentity();const w=curWh();window.dispatchEvent(new CustomEvent('whsender:channel-selected',{detail:{channelId:w&&w.channelId||'',guildId:w&&w.guildId||''}}));if((w&&w.url)!==feedUrl){
     if(editing)stopEdit();
     const had=feedUrl,typed=msg.childNodes.length;if(had)fileStash.set(had,pending);feedUrl=w&&w.url;
     if(had||!typed){let d='';try{d=localStorage.getItem(DRAFT_KEY+':'+feedUrl)||(had?'':DRAFT)}catch(e){}

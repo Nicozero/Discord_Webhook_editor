@@ -26,6 +26,13 @@
   panel.append(heading,help,intentLabel,status,actions);
   messages.insertAdjacentElement('beforebegin',panel);
 
+  const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
+  const publishStatus=()=>{
+    const text=status.textContent||'';
+    emit('whsender:gateway-status',{text,connected:/Live and connected|Connection resumed/.test(text),connecting:/Connecting|waiting for Hello|Requesting Gateway|reconnecting in/i.test(text),state:/reconnecting/i.test(text)?'reconnecting':'idle'});
+  };
+  const statusObserver=new MutationObserver(publishStatus);
+  statusObserver.observe(status,{childList:true,subtree:true,characterData:true});
   let socket=null,heartbeatTimer=0,firstHeartbeatTimer=0,reconnectTimer=0;
   let heartbeatInterval=0,heartbeatOutstanding=false,sequence=null,sessionId=null,resumeUrl=null,gatewayUrl=null;
   let stopped=true,connecting=false,resumeNext=false,reconnectAttempt=0,connectionGeneration=0;
@@ -99,7 +106,18 @@
             status.textContent='Connection resumed. Missed events restored; listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway session resumed','Live message delivery restored.','ok',{event:'RESUMED'});
           }else if(packet.t==='MESSAGE_CREATE'){
             const m=packet.d||{};
+            emit('whsender:message-create',m);
             if(m.channel_id===channelInput.value.trim())renderLiveMessage(m);
+          }else if(packet.t==='MESSAGE_UPDATE'){
+            emit('whsender:message-update',packet.d||{});
+          }else if(packet.t==='MESSAGE_DELETE'){
+            emit('whsender:message-delete',packet.d||{});
+          }else if(packet.t==='MESSAGE_DELETE_BULK'){
+            emit('whsender:message-delete-bulk',packet.d||{});
+          }else if(packet.t==='GUILD_ROLE_CREATE'||packet.t==='GUILD_ROLE_UPDATE'){
+            const d=packet.d||{};emit('whsender:guild-role',{guild_id:d.guild_id,role:d.role});
+          }else if(packet.t==='GUILD_ROLE_DELETE'){
+            emit('whsender:guild-role-delete',packet.d||{});
           }
           break;
         }
@@ -177,6 +195,16 @@
     if(current&&current.readyState<2){try{current.close(1000,'User disconnected')}catch(e){}}
     disconnectButton.disabled=true;connectButton.disabled=false;status.textContent='Disconnected.';
   }
+  window.addEventListener('whsender:chat-open',e=>{
+    const d=e.detail||{};if(d.channelId)channelInput.value=d.channelId;
+    if(stopped)start();
+  });
+  window.addEventListener('whsender:gateway-toggle',()=>stopped?start():stop());
+  window.addEventListener('whsender:gateway-config-changed',e=>{
+    contentIntent.checked=!!(e.detail&&e.detail.messageContent);
+    if(!stopped){stop();start()}
+  });
+  window.addEventListener('whsender:bot-auth-invalid',stop);
   const forget=document.getElementById('tokforget');
   if(forget)forget.addEventListener('click',stop);
   const mode=document.getElementById('toktype');

@@ -1,0 +1,181 @@
+import { test, expect } from '@playwright/test';
+
+test('bot chat loads history on every open and renders role, app, edit and delete states', async ({ page }) => {
+  const guildId = '123456789012345678';
+  const channelId = '223456789012345678';
+  const roleId = '323456789012345678';
+  const userId = '423456789012345678';
+  const appUserId = '523456789012345678';
+  const history = [
+    {
+      id: '623456789012345678',
+      channel_id: channelId,
+      guild_id: guildId,
+      author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
+      content: 'Historical message',
+      timestamp: '2027-01-01T10:00:00.000Z',
+      edited_timestamp: '2027-01-01T10:01:00.000Z',
+      attachments: [],
+      embeds: [],
+      components: []
+    },
+    {
+      id: '723456789012345678',
+      channel_id: channelId,
+      guild_id: guildId,
+      author: { id: appUserId, username: 'test-app', global_name: 'Test App', avatar: null, bot: true },
+      application_id: '823456789012345678',
+      content: 'Application message',
+      timestamp: '2027-01-01T10:02:00.000Z',
+      edited_timestamp: null,
+      attachments: [],
+      embeds: [],
+      components: []
+    }
+  ];
+  let historyRequests = 0;
+
+  await page.addInitScript(({ guildId, channelId }) => {
+    const webhook = {
+      url: 'https://discord.com/api/webhooks/923456789012345678/fake-webhook-token',
+      channelId,
+      guildId,
+      whName: 'Test Webhook',
+      channelName: 'test-channel',
+      guildName: 'Test Guild'
+    };
+    const profile = {
+      id: 'profile-chat-test',
+      label: 'Default',
+      webhooks: [webhook],
+      avatars: [],
+      wh: 0,
+      av: 0,
+      name: 'Discord'
+    };
+    localStorage.setItem('whsender2', JSON.stringify({
+      webhooks: [webhook],
+      avatars: [],
+      wh: 0,
+      av: 0,
+      name: 'Discord',
+      profiles: [profile],
+      activeProfileId: profile.id
+    }));
+
+    class FakeWebSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      constructor(url) {
+        this.url = url;
+        this.readyState = FakeWebSocket.CONNECTING;
+        window.__fakeGateway = this;
+        setTimeout(() => {
+          this.readyState = FakeWebSocket.OPEN;
+          if (this.onopen) this.onopen();
+          if (this.onmessage) this.onmessage({ data: JSON.stringify({ op: 10, d: { heartbeat_interval: 45000 } }) });
+        }, 0);
+      }
+      send(raw) {
+        const packet = JSON.parse(raw);
+        if (packet.op === 2) {
+          setTimeout(() => {
+            if (this.onmessage) this.onmessage({
+              data: JSON.stringify({
+                op: 0,
+                t: 'READY',
+                s: 1,
+                d: { session_id: 'fake-session', resume_gateway_url: 'wss://gateway.discord.gg' }
+              })
+            });
+          }, 0);
+        }
+      }
+      close(code = 1000, reason = '') {
+        this.readyState = FakeWebSocket.CLOSED;
+        if (this.onclose) this.onclose({ code, reason, wasClean: true });
+      }
+    }
+    window.WebSocket = FakeWebSocket;
+    window.__emitGateway = (type, data) => {
+      if (window.__fakeGateway && window.__fakeGateway.onmessage) {
+        window.__fakeGateway.onmessage({ data: JSON.stringify({ op: 0, t: type, s: 2, d: data }) });
+      }
+    };
+  }, { guildId, channelId });
+
+  await page.route('https://discord-webhook-editor-rest-proxy.nicozeronico.workers.dev/api/v10/**', async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === '/api/v10/users/@me') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'bot-user', username: 'TestBot' }) });
+    } else if (path === '/api/v10/users/@me/guilds') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: guildId, name: 'Test Guild', icon: null }]) });
+    } else if (path === '/api/v10/gateway/bot') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'wss://gateway.discord.gg' }) });
+    } else if (path === '/api/v10/channels/' + channelId + '/messages') {
+      historyRequests++;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(history) });
+    } else if (path === '/api/v10/guilds/' + guildId) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: guildId,
+          roles: [
+            { id: guildId, name: '@everyone', position: 0, color: 0 },
+            { id: roleId, name: 'Admin', position: 10, color: 16711680 }
+          ]
+        })
+      });
+    } else if (path.startsWith('/api/v10/guilds/' + guildId + '/members/')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ roles: path.endsWith('/' + userId) ? [roleId] : [], nick: null, avatar: null })
+      });
+    } else {
+      await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'not mocked' }) });
+    }
+  });
+
+  await page.goto('/');
+  await page.locator('#setbtn').click();
+  await page.locator('#tokbtn').click();
+  await page.locator('#toktype').selectOption('bot');
+  await page.locator('#tok').fill('fake-test-token');
+  await page.locator('#tokgo').click();
+  await expect(page.locator('#tokstat')).toContainText('Signed in as TestBot');
+  await page.locator('#mToken [data-close]').click();
+
+  await page.locator('#chatbtn').click();
+  await expect(page.locator('#chatView')).toHaveClass(/open/);
+  await expect(page.locator('#chatMessages')).toContainText('Historical message');
+  await expect(page.locator('#chatConnection')).toContainText('Live and connected');
+  await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
+  await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
+  await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
+  await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
+
+  await page.evaluate(({ channelId, messageId }) => {
+    window.__emitGateway('MESSAGE_UPDATE', {
+      id: messageId,
+      channel_id: channelId,
+      edited_timestamp: '2027-01-01T10:03:00.000Z',
+      content: 'Application message edited live'
+    });
+  }, { channelId, messageId: history[1].id });
+  await expect(page.locator('#chatMessages')).toContainText('Application message edited live');
+
+  await page.evaluate(({ channelId, messageId }) => {
+    window.__emitGateway('MESSAGE_DELETE', { id: messageId, channel_id: channelId, guild_id: '123456789012345678' });
+  }, { channelId, messageId: history[0].id });
+  await expect(page.locator('#chatMessages .chat-deleted')).toHaveText(/This message was deleted/);
+
+  await page.locator('#chatClose').click();
+  await page.locator('#chatbtn').click();
+  await expect.poll(() => historyRequests).toBe(2);
+  await expect(page.locator('#chatMessages .chat-deleted')).toHaveCount(1);
+});

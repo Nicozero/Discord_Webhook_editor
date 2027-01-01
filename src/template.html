@@ -31,6 +31,7 @@
       <div class="hrow"><span class="hash" data-ic="hash"></span><b id="chan">No webhook</b><span class="chev" data-ic="right"></span></div>
       <span class="vsep"></span><span class="topic" id="sub"></span>
     </div>
+    <button class="ibtn" id="chatbtn" title="Bot chat" aria-label="Bot chat">CHAT</button>
     <button class="ibtn" id="logbtn" title="General log" aria-label="General log">LOG</button>
     <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
   </header>
@@ -38,6 +39,20 @@
   <div id="feed">
     <div class="welcome" id="empty"></div>
     <div id="log"></div>
+    <section id="chatView" aria-label="Channel chat">
+      <div class="chat-toolbar">
+        <div class="chat-heading"><strong id="chatTitle">Channel chat</strong><span id="chatConnection">Live connection starts when Bot chat is opened.</span></div>
+        <div class="chat-controls">
+          <label title="Requires the Message Content privileged intent in the Developer Portal"><input id="chatContentIntent" type="checkbox"> Message Content</label>
+          <button class="ghost" id="chatLiveBtn" type="button">Connect live</button>
+          <button class="ghost" id="chatRefresh" type="button">Refresh</button>
+          <button class="ghost" id="chatOlder" type="button" hidden>Load older</button>
+          <button class="ghost" id="chatClose" type="button">Close</button>
+        </div>
+      </div>
+      <div id="chatMessages" aria-live="polite"></div>
+      <div id="chatStatus" role="status">Connect a bot token to load channel history.</div>
+    </section>
     <div id="preview" hidden></div>
   </div>
 

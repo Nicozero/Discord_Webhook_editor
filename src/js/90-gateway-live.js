@@ -95,7 +95,9 @@
           }
           break;
         }
-        case 1:heartbeat(true);break;
+        case 1:
+          if(firstHeartbeatTimer){clearTimeout(firstHeartbeatTimer);firstHeartbeatTimer=0;if(!heartbeatTimer)heartbeatTimer=setInterval(heartbeat,heartbeatInterval)}
+          heartbeat(true);break;
         case 7:
           status.textContent='Discord requested a reconnect…';
           try{current.close(4000,'Gateway requested reconnect')}catch(e){}
@@ -150,7 +152,7 @@
       const gateway=await api('/gateway/bot',auth);
       if(stopped)return;
       if(!gateway||typeof gateway.url!=='string'||!gateway.url.startsWith('wss://'))throw new Error('Discord did not return a secure Gateway URL.');
-      gatewayUrl=gateway.url;resumeNext=false;clearSession();openSocket();
+      gatewayUrl=gateway.url;resumeNext=false;clearSession();connecting=false;openSocket();
     }catch(e){fail('Could not start Gateway: '+(typeof errMsg==='function'?errMsg(e):e.message))}
   }
   function stop(){

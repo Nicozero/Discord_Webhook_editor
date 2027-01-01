@@ -423,3 +423,19 @@ test('General log records rate-limit headers and successful retry', async ({ pag
   await expect(entry.locator('pre')).toContainText('"retryAfterSeconds":0.01');
   await expect(page.locator('.activity-item').filter({hasText:'Rate-limit test succeeded after rate-limit retry'})).toBeVisible();
 });
+
+test('General log redacts webhook tokens from REST endpoint paths', async ({ page }) => {
+  const webhookUrl='https://discord.com/api/webhooks/123456789012345678/fake-secret-webhook-token';
+  await page.route(webhookUrl, async route => {
+    await route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({message:'Missing Permissions',code:50013})});
+  });
+  await page.evaluate(async url => {
+    try { await restJson('PATCH',url,{name:'Test'},null,true); } catch(e) {}
+  },webhookUrl);
+  await page.locator('#logbtn').click();
+  const entry=page.locator('.activity-item').first();
+  await entry.locator('summary').click();
+  const details=entry.locator('pre');
+  await expect(details).toContainText('/api/webhooks/123456789012345678/[redacted]');
+  await expect(details).not.toContainText('fake-secret-webhook-token');
+});

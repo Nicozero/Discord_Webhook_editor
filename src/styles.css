@@ -570,15 +570,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 
 /* Integrated bot chat view */
-#chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
-#feed.chat-mode #empty,#feed.chat-mode #log,#feed.chat-mode #preview{display:none!important}
+#chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connecting::after{background:#faa61a}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
+#feed.chat-mode #empty,#feed.chat-mode #log{display:none!important}
 #chatView{display:none;flex:1;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
 #chatView.open{display:flex}
-.chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
-.chat-heading{display:flex;align-items:center;gap:10px;min-width:0}.chat-heading strong{font-size:14px;color:var(--head);white-space:nowrap}
 
 #chatMessages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 0 16px}
 .chat-message .chat-badge.role{background:var(--side);color:var(--muted);text-transform:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chat-message .chat-badge.app{background:#5865f2;color:#fff}.chat-message .chat-badge.bot{background:#4e5058;color:#fff}.chat-message .chat-badge.webhook{background:#248046;color:#fff}
+.chat-message .chat-badge.app{background:#248046;color:#fff}.chat-message .chat-badge.bot{background:#4e5058;color:#fff}.chat-message .chat-badge.webhook{background:#248046;color:#fff}
 .chat-deleted{font-size:13px;color:var(--muted);font-style:italic;padding:4px 0}.chat-deleted-time{font-size:10px}
 .chat-empty-content{color:var(--muted);font-size:13px;font-style:italic}.chat-separator{border:0;border-top:1px solid var(--line);margin:8px 0}.chat-container{max-width:100%}.chat-sticker{margin-top:4px;font-size:12px;color:var(--muted)}

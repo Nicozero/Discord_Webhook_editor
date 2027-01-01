@@ -29,7 +29,7 @@
   const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
   const publishStatus=()=>{
     const text=status.textContent||'';
-    emit('whsender:gateway-status',{text,connected:/Live and connected|Connection resumed/.test(text),connecting:/Connecting|waiting for Hello|Requesting Gateway|reconnecting in/i.test(text),state:/reconnecting/i.test(text)?'reconnecting':'idle'});
+    emit('whsender:gateway-status',{text,connected:/Live and connected|Connection resumed/.test(text),connecting:/Connecting|waiting for Hello|Requesting Gateway|reconnect/i.test(text),state:/reconnecting/i.test(text)?'reconnecting':'idle'});
   };
   const statusObserver=new MutationObserver(publishStatus);
   statusObserver.observe(status,{childList:true,subtree:true,characterData:true});

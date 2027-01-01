@@ -169,6 +169,13 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   });
 
   await page.goto('/');
+  await expect(page.locator('#feed')).toHaveClass(/chat-mode/);
+  await expect(page.locator('#chatView')).toHaveClass(/open/);
+  await expect(page.locator('#log')).toBeHidden();
+  await expect(page.locator('#chatTitle')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('whsender:gateway-status', { detail: { connected: false, connecting: true } })));
+  await expect(page.locator('#chatbtn')).toHaveClass(/live-connecting/);
+  await expect.poll(() => page.locator('#chatbtn').evaluate(el => getComputedStyle(el, '::after').backgroundColor)).toBe('rgb(250, 166, 26)');
   await page.locator('#setbtn').click();
   await page.locator('#tokbtn').click();
   await page.locator('#toktype').selectOption('bot');
@@ -177,16 +184,18 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#tokstat')).toContainText('Signed in as TestBot');
   await page.locator('#mToken [data-close]').click();
 
-  await page.locator('#chatbtn').click();
-  await expect(page.locator('#chatView')).toHaveClass(/open/);
+  await expect(page.locator('#chatMessages')).toContainText('Historical message');
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);
+  await page.locator('#message').fill('Composer preview remains available in live chat');
+  await expect(page.locator('#preview')).toBeVisible();
+  await page.locator('#message').fill('');
   await expect(page.locator('#preview')).toBeHidden();
   await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
   await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
-  await expect(page.locator('#chatMessages .chat-badge.app')).toHaveCSS('background-color', 'rgb(88, 101, 242)');
+  await expect(page.locator('#chatMessages .chat-badge.app')).toHaveCSS('background-color', 'rgb(36, 128, 70)');
   await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveText('WEBHOOK');
   await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCSS('background-color', 'rgb(36, 128, 70)');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);

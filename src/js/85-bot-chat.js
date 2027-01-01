@@ -1,12 +1,11 @@
 /* ---------- integrated bot chat view ---------- */
 (()=>{
   const feed=$('feed'),view=$('chatView'),button=$('chatbtn'),messages=$('chatMessages');
-  const title=$('chatTitle');
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),deletedIds=new Set();
-  let opened=false,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
+  let opened=true,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
   let hasLoadedHistory=false,refreshingLatest=false,userDownIntent=false,lastScrollTop=0,lastBottomRefreshAt=0,touchStartY=0,liveConnected=false;
   const snowflake=/^\d{17,20}$/;
   const botReady=()=>!!(auth&&auth.startsWith('Bot '));
@@ -156,7 +155,6 @@
   }
   async function refreshHistory(){
     const w=selected(),channel=w&&w.channelId,guild=w&&w.guildId;
-    title.textContent=w?'# '+chanLabel(w):'No channel selected';
     if(!botReady()){say('Connect a bot token to load chat history. User-token sessions are not used for bot chat.');return}
     if(!channel||!snowflake.test(channel)){say('Select a webhook with a valid channel ID first.');return}
     const version=++generation;
@@ -256,12 +254,15 @@
     const d=e.detail||{},g=rolesByGuild.get(d.guild_id);if(g)g.delete(d.role_id);renderMessages(true);
   });
   window.addEventListener('whsender:gateway-status',e=>{
-    const d=e.detail||{};liveConnected=!!d.connected;userDownIntent=false;
+    const d=e.detail||{};liveConnected=!!d.connected;const connecting=!!d.connecting&&!liveConnected;userDownIntent=false;
     button.classList.toggle('live-connected',liveConnected);
-    button.classList.toggle('live-disconnected',!d.connected);
-    button.title=d.connected?'Live chat connected':'Live chat disconnected';
+    button.classList.toggle('live-connecting',connecting);
+    button.classList.toggle('live-disconnected',!liveConnected&&!connecting);
+    button.title=liveConnected?'Live chat connected':connecting?'Connecting to Discord Gateway…':'Live chat disconnected';
     button.setAttribute('aria-label',button.title);
   });
+  feed.classList.add('chat-mode');view.classList.add('open');button.classList.add('on');
   button.classList.add('live-disconnected');
+  if(!botReady())messages.append(el('div',{class:'chat-empty-content',text:'Connect a bot token in Settings to load this channel.'}));
   $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;liveConnected=false;button.classList.remove('live-connected');button.classList.add('live-disconnected')});
 })();

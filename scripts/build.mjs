@@ -1,5 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
+function revisionHash(value) {
+  let hash = 14695981039346656037n;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= BigInt(value.charCodeAt(i));
+    hash = BigInt.asUintN(64, hash * 1099511628211n);
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+
 const template = readFileSync('src/template.html', 'utf8');
 const css = readFileSync('src/styles.css', 'utf8');
 const jsFiles = [
@@ -19,7 +28,10 @@ const js = jsFiles.map(path => readFileSync(path, 'utf8')).join('');
 if (!template.includes('<!-- INLINE_STYLES -->') || !template.includes('<!-- INLINE_SCRIPT -->')) {
   throw new Error('Build template placeholders are missing.');
 }
-const output = template
+if (!template.includes('<!-- BUILD_VERSION -->')) throw new Error('Build version placeholder is missing.');
+const buildVersion = '2027.01.02.' + revisionHash(template + '\0' + css + '\0' + js);
+const stampedTemplate = template.replaceAll('<!-- BUILD_VERSION -->', buildVersion);
+const output = stampedTemplate
   .replace('\n<!-- INLINE_STYLES -->\n', () => css)
   .replace('\n<!-- INLINE_SCRIPT -->\n', () => js);
 if (process.argv.includes('--check')) {

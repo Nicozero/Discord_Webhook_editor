@@ -576,16 +576,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 
 /* Integrated bot chat view */
-#chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
-#feed.chat-mode #empty,#feed.chat-mode #log,#feed.chat-mode #preview{display:none!important}
+#chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connecting::after{background:#faa61a}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
+#feed.chat-mode #empty,#feed.chat-mode #log{display:none!important}
 #chatView{display:none;flex:1;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
 #chatView.open{display:flex}
-.chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
-.chat-heading{display:flex;align-items:center;gap:10px;min-width:0}.chat-heading strong{font-size:14px;color:var(--head);white-space:nowrap}
 
 #chatMessages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 0 16px}
 .chat-message .chat-badge.role{background:var(--side);color:var(--muted);text-transform:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chat-message .chat-badge.app{background:#5865f2;color:#fff}.chat-message .chat-badge.bot{background:#4e5058;color:#fff}.chat-message .chat-badge.webhook{background:#248046;color:#fff}
+.chat-message .chat-badge.app{background:#248046;color:#fff}.chat-message .chat-badge.bot{background:#4e5058;color:#fff}.chat-message .chat-badge.webhook{background:#248046;color:#fff}
 .chat-deleted{font-size:13px;color:var(--muted);font-style:italic;padding:4px 0}.chat-deleted-time{font-size:10px}
 .chat-empty-content{color:var(--muted);font-size:13px;font-style:italic}.chat-separator{border:0;border-top:1px solid var(--line);margin:8px 0}.chat-container{max-width:100%}.chat-sticker{margin-top:4px;font-size:12px;color:var(--muted)}
 </style>
@@ -620,7 +618,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
     <div class="welcome" id="empty"></div>
     <div id="log"></div>
     <section id="chatView" aria-label="Channel chat">
-      <div class="chat-toolbar"><div class="chat-heading"><strong id="chatTitle">Channel chat</strong></div></div>
       <div id="chatMessages" aria-live="polite"></div>
     </section>
     <div id="preview" hidden></div>
@@ -829,10 +826,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.01.1">DEV BUILD 2027.01.01.1</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.081664b8568009d2">DEV BUILD 2027.01.02.081664b8568009d2</div>
 
-<script>
-const $=id=>document.getElementById(id);
+<script>const $=id=>document.getElementById(id);
 const DRAFT_KEY='whsender_draft';
 function warnSave(){if($('savewarn'))return;const d=document.createElement('div');d.id='savewarn';d.textContent='Could not save: browser storage may be full or blocked. Recent changes will be lost on reload. Tap to dismiss.';d.onclick=()=>d.remove();document.body.append(d)}
 const fileStash=new Map(),unsent=new Map();
@@ -2962,12 +2958,11 @@ $('impfile').onchange=async e=>{
 /* ---------- integrated bot chat view ---------- */
 (()=>{
   const feed=$('feed'),view=$('chatView'),button=$('chatbtn'),messages=$('chatMessages');
-  const title=$('chatTitle');
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),deletedIds=new Set();
-  let opened=false,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
+  let opened=true,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
   let hasLoadedHistory=false,refreshingLatest=false,userDownIntent=false,lastScrollTop=0,lastBottomRefreshAt=0,touchStartY=0,liveConnected=false;
   const snowflake=/^\d{17,20}$/;
   const botReady=()=>!!(auth&&auth.startsWith('Bot '));
@@ -3117,7 +3112,6 @@ $('impfile').onchange=async e=>{
   }
   async function refreshHistory(){
     const w=selected(),channel=w&&w.channelId,guild=w&&w.guildId;
-    title.textContent=w?'# '+chanLabel(w):'No channel selected';
     if(!botReady()){say('Connect a bot token to load chat history. User-token sessions are not used for bot chat.');return}
     if(!channel||!snowflake.test(channel)){say('Select a webhook with a valid channel ID first.');return}
     const version=++generation;
@@ -3217,13 +3211,16 @@ $('impfile').onchange=async e=>{
     const d=e.detail||{},g=rolesByGuild.get(d.guild_id);if(g)g.delete(d.role_id);renderMessages(true);
   });
   window.addEventListener('whsender:gateway-status',e=>{
-    const d=e.detail||{};liveConnected=!!d.connected;userDownIntent=false;
+    const d=e.detail||{};liveConnected=!!d.connected;const connecting=!!d.connecting&&!liveConnected;userDownIntent=false;
     button.classList.toggle('live-connected',liveConnected);
-    button.classList.toggle('live-disconnected',!d.connected);
-    button.title=d.connected?'Live chat connected':'Live chat disconnected';
+    button.classList.toggle('live-connecting',connecting);
+    button.classList.toggle('live-disconnected',!liveConnected&&!connecting);
+    button.title=liveConnected?'Live chat connected':connecting?'Connecting to Discord Gateway…':'Live chat disconnected';
     button.setAttribute('aria-label',button.title);
   });
+  feed.classList.add('chat-mode');view.classList.add('open');button.classList.add('on');
   button.classList.add('live-disconnected');
+  if(!botReady())messages.append(el('div',{class:'chat-empty-content',text:'Connect a bot token in Settings to load this channel.'}));
   $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;liveConnected=false;button.classList.remove('live-connected');button.classList.add('live-disconnected')});
 })();/* ---------- experimental Gateway live chat ---------- */
 (()=>{
@@ -3256,7 +3253,7 @@ $('impfile').onchange=async e=>{
   const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
   const publishStatus=()=>{
     const text=status.textContent||'';
-    emit('whsender:gateway-status',{text,connected:/Live and connected|Connection resumed/.test(text),connecting:/Connecting|waiting for Hello|Requesting Gateway|reconnecting in/i.test(text),state:/reconnecting/i.test(text)?'reconnecting':'idle'});
+    emit('whsender:gateway-status',{text,connected:/Live and connected|Connection resumed/.test(text),connecting:/Connecting|waiting for Hello|Requesting Gateway|reconnect/i.test(text),state:/reconnecting/i.test(text)?'reconnecting':'idle'});
   };
   const statusObserver=new MutationObserver(publishStatus);
   statusObserver.observe(status,{childList:true,subtree:true,characterData:true});
@@ -3441,5 +3438,7 @@ $('impfile').onchange=async e=>{
   window.addEventListener('pagehide',stop,{once:true});
   window.addEventListener('beforeunload',stop,{once:true});
 })();</script>
+</body>
+</html></script>
 </body>
 </html>

@@ -100,7 +100,9 @@ assert.match(html, /connecting=false;openSocket\(\)/);
 assert.match(html, /resume_gateway_url/);
 
 assert.match(html, /id="build-version"/);
-assert.match(html, /DEV BUILD 2027\.01\.01\.1/);
+assert.match(html, /DEV BUILD 2027\.01\.02\.[a-f0-9]{16}/);
+assert.doesNotMatch(html, /BUILD_VERSION/, 'build version placeholder must be replaced');
+assert.match(html, /live-connecting/);
 assert.match(html, /MAX_RECONNECT_ATTEMPTS=8/);
 assert.match(html, /heartbeatInterval=helloInterval/);
 

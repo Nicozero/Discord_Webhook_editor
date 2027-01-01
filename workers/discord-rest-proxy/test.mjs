@@ -55,6 +55,26 @@ try {
   assert.equal(calls[0].init.headers.get("Authorization"), token);
   assert.match(calls[0].init.headers.get("User-Agent"), /^DiscordBot \(/);
 
+  const payload = JSON.stringify({ content: "proxy send test" });
+  const postResponse = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/channels/12345678901234567/messages",
+    {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        Authorization: token,
+        "Content-Type": "application/json",
+      },
+      body: payload,
+    },
+  ));
+  assert.equal(postResponse.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "https://discord.com/api/v10/channels/12345678901234567/messages");
+  assert.equal(calls[1].init.method, "POST");
+  assert.equal(calls[1].init.headers.get("Content-Type"), "application/json");
+  assert.equal(await new Response(calls[1].init.body).text(), payload);
+
   console.log("Worker proxy tests passed.");
 } finally {
   globalThis.fetch = originalFetch;

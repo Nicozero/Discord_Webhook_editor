@@ -826,9 +826,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.887d32f59f034394">DEV BUILD 2027.01.02.887d32f59f034394</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.bb92c6b1cf9bf223">DEV BUILD 2027.01.02.bb92c6b1cf9bf223</div>
 
-<script>onst $=id=>document.getElementById(id);
+<script>const $=id=>document.getElementById(id);
 const DRAFT_KEY='whsender_draft';
 function warnSave(){if($('savewarn'))return;const d=document.createElement('div');d.id='savewarn';d.textContent='Could not save: browser storage may be full or blocked. Recent changes will be lost on reload. Tap to dismiss.';d.onclick=()=>d.remove();document.body.append(d)}
 const fileStash=new Map(),unsent=new Map();

@@ -117,7 +117,7 @@ export default {
         "X-RateLimit-Bucket",
         "X-RateLimit-Scope",
         "X-RateLimit-Global",
-        "X-Discord-Request-Id",
+        "X-Discord-Request-Id, X-Request-ID, CF-Ray, Server, Via, Date",
       ]) {
         const value = upstream.headers.get(name);
         if (value) responseHeaders.set(name, value);

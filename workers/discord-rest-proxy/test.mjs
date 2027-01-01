@@ -11,7 +11,7 @@ try {
     calls.push({ url: String(url), init });
     return new Response(JSON.stringify([{ id: "123" }]), {
       status: 200,
-      headers: { "Content-Type": "application/json", "X-RateLimit-Remaining": "4" },
+      headers: { "Content-Type": "application/json", "X-RateLimit-Remaining": "4", "CF-Ray": "test-ray", "Server": "cloudflare" },
     });
   };
 
@@ -50,6 +50,9 @@ try {
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.equal(response.headers.get("X-RateLimit-Remaining"), "4");
+  assert.equal(response.headers.get("CF-Ray"), "test-ray");
+  assert.equal(response.headers.get("Server"), "cloudflare");
+  assert.match(response.headers.get("Access-Control-Expose-Headers"), /CF-Ray/);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://discord.com/api/v10/users/@me/guilds?limit=100");
   assert.equal(calls[0].init.headers.get("Authorization"), token);

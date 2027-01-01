@@ -198,11 +198,17 @@ test('bot chat shows live status and uses scroll-driven history without refreshi
   }, { channelId, messageId: history[0].id });
   await expect(page.locator('#chatMessages .chat-deleted')).toHaveText(/This message was deleted/);
 
-  await page.locator('#chatMessages').evaluate(el => { el.scrollTop = 0; });
+  await page.locator('#chatMessages').evaluate(el => {
+    el.scrollTop = el.scrollHeight;
+    el.dispatchEvent(new Event('scroll'));
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event('scroll'));
+  });
   await expect.poll(() => olderRequests).toBe(1);
   await page.locator('#chatMessages').evaluate(el => {
     el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
     el.scrollTop = el.scrollHeight;
+    el.dispatchEvent(new Event('scroll'));
   });
   await expect.poll(() => historyRequests).toBe(2);
 

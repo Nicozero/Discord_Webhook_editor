@@ -11,7 +11,8 @@ const jsFiles = [
   'src/js/50-cache-composer.js',
   'src/js/60-files-emoji.js',
   'src/js/70-messaging.js',
-  'src/js/80-bot-chat-v2.js'
+  'src/js/80-bot-chat-v2.js',
+  'src/js/90-gateway-live.js'
 ];
 const js = jsFiles.map(path => readFileSync(path, 'utf8')).join('');
 if (!template.includes('<!-- INLINE_STYLES -->') || !template.includes('<!-- INLINE_SCRIPT -->')) {

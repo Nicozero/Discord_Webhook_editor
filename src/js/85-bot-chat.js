@@ -326,7 +326,7 @@
     if(!composer||!mentionPicker||!botReady()||!activeGuild)return closeMentionPicker();
     const selection=window.getSelection();if(!selection||!selection.rangeCount||!composer.contains(selection.anchorNode))return closeMentionPicker();
     const range=selection.getRangeAt(0);if(!range.collapsed||!range.startContainer||range.startContainer.nodeType!==Node.TEXT_NODE)return closeMentionPicker();
-    const before=range.startContainer.textContent.slice(0,range.startOffset),match=/@([\\w .-]{0,32})$/.exec(before);
+    const before=range.startContainer.textContent.slice(0,range.startOffset),match=/@([\w .-]{0,32})$/.exec(before);
     if(!match)return closeMentionPicker();
     mentionRange=range.cloneRange();mentionRange.setStart(range.startContainer,range.startOffset-match[0].length);
     const query=match[1].trim().toLowerCase(),roles=[...(rolesByGuild.get(activeGuild)||new Map()).values()].filter(r=>r.id!==activeGuild&&r.name.toLowerCase().includes(query)).sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6).map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));

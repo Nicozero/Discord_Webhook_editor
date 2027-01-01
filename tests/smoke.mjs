@@ -112,3 +112,10 @@ assert.match(html, /whsender:message-update/);
 assert.match(html, /whsender:message-delete-bulk/);
 assert.match(html, /chat-badge/);
 assert.match(html, /roleColor/);
+
+assert.match(html, /id="chatbtn"[^>]*>LIVE<\/button>/, 'chat control must be the live-status button');
+assert.doesNotMatch(html, /id="chatLiveBtn"|id="chatRefresh"|id="chatOlder"|id="chatClose"|id="chatContentIntent"/, 'optional chat toolbar controls must be removed');
+assert.match(html, /live-connected/);
+assert.match(html, /messages\.addEventListener\('scroll'/, 'chat history must be scroll-driven');
+assert.match(html, /async function refreshLatest\(\)/, 'scrolling to the latest message must refresh history');
+assert.match(html, /async function loadOlder\(\)/, 'scrolling up must load older messages');

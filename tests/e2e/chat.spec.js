@@ -12,7 +12,7 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
       channel_id: channelId,
       guild_id: guildId,
       author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
-      content: 'Historical message',
+      content: 'Historical message <@423456789012345678> <@&323456789012345678>',
       timestamp: '2027-01-01T10:00:00.000Z',
       edited_timestamp: '2027-01-01T10:01:00.000Z',
       attachments: [],
@@ -151,17 +151,21 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
         contentType: 'application/json',
         body: JSON.stringify({
           id: guildId,
+          approximate_presence_count: 12,
+          approximate_member_count: 240,
           roles: [
             { id: guildId, name: '@everyone', position: 0, color: 0 },
             { id: roleId, name: 'Admin', position: 10, color: 16711680 }
           ]
         })
       });
+    } else if (path === '/api/v10/guilds/' + guildId + '/members/search') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ nick: 'Role Nick', roles: [roleId], user: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null } }]) });
     } else if (path.startsWith('/api/v10/guilds/' + guildId + '/members/')) {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ roles: path.endsWith('/' + userId) ? [roleId] : [], nick: null, avatar: null })
+        body: JSON.stringify({ roles: path.endsWith('/' + userId) ? [roleId] : [], nick: path.endsWith('/' + userId) ? 'Role Nick' : null, avatar: null, user: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null } })
       });
     } else {
       await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'not mocked' }) });
@@ -188,15 +192,24 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);
+  await page.locator('#message').fill('@Role');
+  await expect(page.locator('#mentionPicker')).toBeVisible();
+  await expect(page.locator('#mentionPicker')).toContainText('@Role Nick · Member');
+  await page.locator('#message').press('Enter');
+  await expect(page.locator('#message')).toContainText('<@423456789012345678>');
   await page.locator('#message').fill('Composer preview remains available in live chat');
   await expect(page.locator('#preview')).toBeVisible();
   await page.locator('#message').fill('');
   await expect(page.locator('#preview')).toBeHidden();
   await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
   await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
-  await expect(page.locator('#chatMessages .chat-badge.app')).toHaveCSS('background-color', 'rgb(36, 128, 70)');
-  await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveText('WEBHOOK');
-  await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCSS('background-color', 'rgb(36, 128, 70)');
+  await expect(page.locator('#chatMessages .chat-badge.app').first()).toHaveCSS('background-color', 'rgb(78, 80, 88)');
+  await expect(page.locator('#chatMessages .chat-badge.app').nth(1)).toHaveCSS('background-color', 'rgb(36, 128, 70)');
+  await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCount(0);
+  await expect(page.locator('#sub')).toHaveText('12 Online');
+  await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveText('Role Nick');
+  await expect(page.locator('#chatMessages .chat-message').first().locator('.body .mention').nth(0)).toHaveText('@Role Nick');
+  await expect(page.locator('#chatMessages .chat-message').first().locator('.body .mention').nth(1)).toHaveText('@Admin');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 
@@ -227,9 +240,27 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect.poll(() => olderRequests).toBe(1);
   await expect(page.locator('#chatMessages')).toContainText('Older history message');
   await page.locator('#chatMessages').evaluate(el => {
-    el.scrollTop = el.scrollHeight - el.clientHeight - 350;
-    el.dispatchEvent(new Event('scroll'));
-    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+    el.scrollTop = 0;
+    const touch = (type, y) => {
+      const point = new Touch({ identifier: 1, target: el, clientX: 20, clientY: y });
+      const touches = type === 'touchend' ? [] : [point];
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [point] }));
+    };
+    touch('touchstart', 100);
+    touch('touchmove', 150);
+    if (el.querySelector('#chatPullRefresh')?.style.height !== '50px') throw new Error('pull buffer did not display its partial distance');
+    touch('touchend', 150);
+  });
+  await expect.poll(() => historyRequests).toBe(0);
+  await page.locator('#chatMessages').evaluate(el => {
+    const touch = (type, y) => {
+      const point = new Touch({ identifier: 2, target: el, clientX: 20, clientY: y });
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
+    };
+    touch('touchstart', 100);
+    touch('touchmove', 190);
+    if (el.querySelector('#chatPullRefresh')?.style.height !== '72px') throw new Error('pull threshold did not clamp to 72px');
+    touch('touchend', 190);
   });
   await expect.poll(() => historyRequests).toBe(1);
 

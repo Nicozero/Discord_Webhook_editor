@@ -403,5 +403,23 @@ test('empty channel history does not blame Message Content intent', async ({ pag
   await page.locator('#proto-chat input').fill('123456789012345678');
   await page.getByRole('button',{name:'Load recent messages'}).click();
   await expect(page.locator('#proto-chat .proto-status').first()).toContainText('Read Message History');
-  await expect(page.locator('#proto-chat .proto-status').first()).not.toContainText('Message Content intent');
+  await expect(page.locator('#proto-chat .proto-status').first()).toContainText('does not make this message list empty');
+});
+
+test('General log records rate-limit headers and successful retry', async ({ page }) => {
+  let attempts=0;
+  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+    attempts++;
+    if(attempts===1){
+      await route.fulfill({status:429,contentType:'application/json',headers:{'retry-after':'0.01','x-ratelimit-scope':'user'},body:JSON.stringify({message:'You are being rate limited.',retry_after:0.01,global:false})});
+    }else await route.fulfill({status:200,contentType:'application/json',body:'[]'});
+  });
+  await page.evaluate(async () => { await api('/channels/123456789012345678/messages?limit=50','Bot test-token',{operation:'Rate-limit test'}); });
+  expect(attempts).toBe(2);
+  await page.locator('#logbtn').click();
+  const entry=page.locator('.activity-item').filter({hasText:'Rate-limit test rate limited; retrying'}).first();
+  await expect(entry).toBeVisible();
+  await entry.locator('summary').click();
+  await expect(entry.locator('pre')).toContainText('"retryAfterSeconds":0.01');
+  await expect(page.locator('.activity-item').filter({hasText:'Rate-limit test succeeded after rate-limit retry'})).toBeVisible();
 });

@@ -404,7 +404,7 @@ test('empty channel history does not blame Message Content intent', async ({ pag
   await page.getByRole('button',{name:'Open chat history'}).click();
   await page.locator('#proto-chat input[type="text"]').fill('123456789012345678');
   await page.getByRole('button',{name:'Load recent messages'}).click();
-  await expect(page.locator('#proto-chat .proto-status').first()).toContainText('Read Message History');
+  await expect(page.locator('#proto-chat .proto-status').last()).toContainText('Read Message History');
   await expect(page.locator('#proto-chat .proto-status').first()).toContainText('does not make this message list empty');
 });
 

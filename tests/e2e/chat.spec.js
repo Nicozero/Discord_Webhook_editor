@@ -33,7 +33,13 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
       components: []
     }
   ];
-  const filler = Array.from({ length: 48 }, (_, i) => ({
+  history.push({
+    id: '823456789012345679', channel_id: channelId, guild_id: guildId,
+    webhook_id: '923456789012345678', author: { id: '923456789012345678', username: 'Editable Webhook', bot: true },
+    content: 'Editable webhook message', timestamp: '2027-01-01T10:04:00.000Z',
+    attachments: [], embeds: [], components: []
+  });
+  const filler = Array.from({ length: 47 }, (_, i) => ({
     id: String(923456789012340000 + i), channel_id: channelId, guild_id: guildId,
     author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
     content: 'Filler history message ' + i + ' — enough content to make the chat timeline scroll.',
@@ -181,6 +187,8 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
   await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
   await expect(page.locator('#chatMessages .chat-badge.app')).toHaveCSS('background-color', 'rgb(88, 101, 242)');
+  await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveText('WEBHOOK');
+  await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCSS('background-color', 'rgb(36, 128, 70)');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 

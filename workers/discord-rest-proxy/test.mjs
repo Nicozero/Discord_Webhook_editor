@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import worker from "./index.js";
+
+const origin = "https://nicozero.github.io";
+const token = "Bot test-token-that-is-never-logged";
+const originalFetch = globalThis.fetch;
+const calls = [];
+
+try {
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    return new Response(JSON.stringify([{ id: "123" }]), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "X-RateLimit-Remaining": "4" },
+    });
+  };
+
+  const options = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/users/@me",
+    { method: "OPTIONS", headers: { Origin: origin } },
+  ));
+  assert.equal(options.status, 204);
+  assert.equal(options.headers.get("Access-Control-Allow-Origin"), origin);
+
+  const foreign = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/users/@me",
+    { headers: { Origin: "https://attacker.example" } },
+  ));
+  assert.equal(foreign.status, 403);
+
+  const unknownRoute = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/unknown",
+    { headers: { Origin: origin, Authorization: token } },
+  ));
+  assert.equal(unknownRoute.status, 404);
+  assert.equal(calls.length, 0);
+
+  const noAuth = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/users/@me",
+    { headers: { Origin: origin } },
+  ));
+  assert.equal(noAuth.status, 401);
+  assert.equal(calls.length, 0);
+
+  const response = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/users/@me/guilds?limit=100",
+    { headers: { Origin: origin, Authorization: token } },
+  ));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+  assert.equal(response.headers.get("X-RateLimit-Remaining"), "4");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://discord.com/api/v10/users/@me/guilds?limit=100");
+  assert.equal(calls[0].init.headers.get("Authorization"), token);
+  assert.match(calls[0].init.headers.get("User-Agent"), /^DiscordBot \(/);
+
+  console.log("Worker proxy tests passed.");
+} finally {
+  globalThis.fetch = originalFetch;
+}

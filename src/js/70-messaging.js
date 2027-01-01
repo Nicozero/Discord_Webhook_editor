@@ -116,7 +116,8 @@ async function restJson(method,target,body,authHeader,absolute){
   const headers={};if(body)headers['Content-Type']='application/json';if(authHeader)headers.Authorization=authHeader;
   const endpoint=safeRestEndpoint(target);
   let r;
-  try{r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined})}
+  const endpointUrl=absolute?target:(authHeader&&authHeader.startsWith('Bot ')?'https://discord-webhook-editor-rest-proxy.nicozeronico.workers.dev/api/v10'+target:'https://discord.com/api/v10'+target);
+  try{r=await fetchDiscord(endpointUrl,{method,headers,body:body?JSON.stringify(body):undefined})}
   catch(e){
     if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(e),'bad',{endpoint,method,transport:'fetch',responseReceived:false,failureType:e&&e.timeout?'timeout':'network',causeName:e&&e.name||'',causeMessage:e&&e.message||''});
     throw Object.assign(e,{endpoint,method});

@@ -98,11 +98,11 @@
     loading=true;chatStatus.textContent='Loading messages…';
     try{
       const query='/channels/'+id+'/messages?limit=50'+(older&&beforeId?'&before='+encodeURIComponent(beforeId):'');
-      const messages=await api(query,auth);
+      const messages=await api(query,auth,{operation:older?'Load older channel history':'Load recent channel history'});
       if(!Array.isArray(messages))throw new Error('Discord returned an unexpected message list.');
       if(!older){chatMessages.replaceChildren();activeChannel=id;beforeId=''}
       if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages,older);chatStatus.textContent='Loaded '+messages.length+' messages.'}
-      else chatStatus.textContent=older?'No older messages found.':'No messages returned. Check channel permissions and Message Content Intent.';
+      else chatStatus.textContent=older?'No older messages found.':'Discord returned an empty message list. Check the bot’s effective View Channel and Read Message History permissions. Discord documents that missing Read Message History can produce an empty list; Message Content intent affects message content fields, not whether this endpoint returns the list.';
       olderButton.hidden=messages.length<50;
     }catch(e){chatStatus.textContent=errMsg(e)}
     finally{loading=false}

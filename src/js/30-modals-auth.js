@@ -216,7 +216,7 @@ $('srvrm').onclick=()=>{
   rmSrv.clear();store.emojiCache=groups.slice();groupsVer++;save();renderSrvManage();renderPicker();
 };
 const openSettings=()=>{renderSrvManage();$('uisize').value=store.ui||100;$('uival').textContent=(store.ui||100)+'%';$('ttlsel').value=String(store.ttl===undefined?-1:store.ttl);toggleNav(false);$('animtoggle').checked=!!store.anim;editUrl=null;whSel.clear();renderWhList();openM('mSettings')};
-$('setbtn').onclick=openSettings;$('setbtn2').onclick=openSettings;
+$('setbtn').onclick=openSettings;
 const ACTIVITY_KEY='whsender_activity_log',LEGACY_ACTIVITY_KEY='whsender_send_diagnostics';
 const activityEntries=[];
 try{const saved=JSON.parse(localStorage.getItem(ACTIVITY_KEY)||localStorage.getItem(LEGACY_ACTIVITY_KEY)||'[]');if(Array.isArray(saved))activityEntries.push(...saved.slice(0,60))}catch(e){}
@@ -244,9 +244,9 @@ function renderActivity(){
 const activityStyle=document.createElement('style');
 activityStyle.textContent='.activity-details{margin-top:7px;color:var(--muted);font-size:11px}.activity-details summary{cursor:pointer;color:var(--link,var(--head));user-select:none}.activity-details pre{margin:6px 0 0;padding:8px;background:var(--input,var(--bg));border:1px solid var(--line);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font:11px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}.activity-item{align-items:flex-start}.activity-copy{overflow:hidden}';
 document.head.append(activityStyle);
-$('logbtn').onclick=e=>{e.stopPropagation();$('activityPanel').classList.toggle('open');renderActivity()};
+$('activityOpen').onclick=e=>{e.stopPropagation();closeM('mSettings');$('activityPanel').classList.add('open');renderActivity()};
 $('activityClear').onclick=()=>{activityEntries.length=0;try{localStorage.removeItem(ACTIVITY_KEY);localStorage.removeItem(LEGACY_ACTIVITY_KEY)}catch(e){}renderActivity()};
-document.addEventListener('pointerdown',e=>{const panel=$('activityPanel'),button=$('logbtn');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!button.contains(e.target))panel.classList.remove('open')});
+document.addEventListener('pointerdown',e=>{const panel=$('activityPanel');if(panel.classList.contains('open')&&!panel.contains(e.target)&&!e.target.closest('#activityOpen'))panel.classList.remove('open')});
 
 $('animtoggle').onchange=e=>{store.anim=e.target.checked;save();refreshEmojiPlayback()};
 $('tokbtn').addEventListener('click',()=>closeM('mSettings'));

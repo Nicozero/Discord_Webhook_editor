@@ -16,6 +16,7 @@
   const tsOf=m=>Date.parse(m.timestamp||'')||0;
   const authorKey=m=>m.webhook_id?'w:'+m.webhook_id:'u:'+((m.author&&m.author.id)||'unknown');
   const currentNearBottom=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<140;
+  const atLatest=()=>messages.scrollHeight-messages.scrollTop-messages.clientHeight<48;
   const scrollBottom=()=>{messages.scrollTop=messages.scrollHeight};
   const imageExt=/\.(?:png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i;
   const videoExt=/\.(?:mp4|webm|mov)(?:$|\?)/i;
@@ -218,15 +219,19 @@
     opened=false;feed.classList.remove('chat-mode');view.classList.remove('open');button.classList.remove('on');
   }
   button.addEventListener('click',()=>opened?closeChat():openChat());
-  messages.addEventListener('wheel',e=>{if(e.deltaY>0)userDownIntent=true},{passive:true});
+  const refreshFromUserScroll=()=>{
+    if(Date.now()-lastBottomRefreshAt<=5000)return;
+    userDownIntent=false;lastBottomRefreshAt=Date.now();refreshLatest();
+  };
+  messages.addEventListener('wheel',e=>{if(e.deltaY>0){userDownIntent=true;if(atLatest())refreshFromUserScroll()}},{passive:true});
   messages.addEventListener('touchstart',e=>{touchStartY=e.touches&&e.touches[0]?e.touches[0].clientY:0},{passive:true});
   messages.addEventListener('touchmove',e=>{const y=e.touches&&e.touches[0]?e.touches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY)userDownIntent=true},{passive:true});
-  messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY)userDownIntent=true;touchStartY=0},{passive:true});
+  messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY){userDownIntent=true;if(atLatest())refreshFromUserScroll()}touchStartY=0},{passive:true});
   messages.addEventListener('keydown',e=>{if(['ArrowDown','PageDown','End'].includes(e.key))userDownIntent=true});
   messages.addEventListener('scroll',()=>{
-    const top=messages.scrollTop,atBottom=messages.scrollHeight-top-messages.clientHeight<48;
+    const top=messages.scrollTop;
     if(top<lastScrollTop&&top<100&&canLoadOlder&&!loading)loadOlder();
-    if(userDownIntent&&top>lastScrollTop&&atBottom&&Date.now()-lastBottomRefreshAt>5000){userDownIntent=false;lastBottomRefreshAt=Date.now();refreshLatest()}
+    if(userDownIntent&&atLatest())refreshFromUserScroll();
     lastScrollTop=top;
   },{passive:true});
   window.addEventListener('whsender:channel-selected',e=>{

@@ -58,6 +58,10 @@ async function api(path,a){
       const requestId=r.headers.get('x-discord-request-id')||r.headers.get('x-request-id')||'';
       const error=Object.assign(new Error(discordMessage||('HTTP '+r.status)),{status:r.status,discordCode,discordMessage,endpoint:path,requestId});
       if(typeof addActivity==='function')addActivity('Discord API request failed',errMsg(error),'bad',{endpoint:path,method:'GET',httpStatus:r.status,statusText:r.statusText||'',discordCode,discordMessage,requestId});
+      if(r.status===401&&a===auth&&typeof auth==='string'&&auth.startsWith('Bot ')){
+        auth=null;
+        if(typeof window!=='undefined')window.dispatchEvent(new Event('whsender:bot-auth-invalid'));
+      }
       throw error;
     }
     return r.json();

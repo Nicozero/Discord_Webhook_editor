@@ -14,7 +14,7 @@
   const heading=document.createElement('strong');heading.textContent='Live Gateway connection';
   const help=document.createElement('p');help.className='hint';help.textContent='Connect while this page is open to receive new messages in real time. Recent history still loads through REST.';
   const intentLabel=document.createElement('label');intentLabel.className='proto-remember';
-  const contentIntent=document.createElement('input');contentIntent.type='checkbox';contentIntent.id='proto-message-content-intent';
+  const contentIntent=document.createElement('input');contentIntent.type='checkbox';contentIntent.id='proto-message-content-intent';contentIntent.checked=true;
   const intentText=document.createElement('span');intentText.textContent='Request Message Content intent (enable it in the Developer Portal first)';
   intentLabel.append(contentIntent,intentText);
   const status=document.createElement('div');status.className='proto-status';status.textContent='Not connected.';
@@ -38,7 +38,7 @@
   let stopped=true,connecting=false,resumeNext=false,reconnectAttempt=0,connectionGeneration=0;
   let gatewayStage='idle',connectionOpenedAt=0;
   const MAX_RECONNECT_ATTEMPTS=8;
-  const GUILDS=1,GUILD_MESSAGES=512,MESSAGE_CONTENT=32768;
+  const MESSAGE_CONTENT=32768,ALL_INTENTS=53608447;
   const clearHeartbeat=()=>{
     if(heartbeatTimer)clearInterval(heartbeatTimer);
     if(firstHeartbeatTimer)clearTimeout(firstHeartbeatTimer);
@@ -89,7 +89,7 @@
             gatewayStage='resume-sent';
             send(6,{token:rawTok,session_id:sessionId,seq:sequence});
           }else{
-            const intents=GUILDS|GUILD_MESSAGES|(contentIntent.checked?MESSAGE_CONTENT:0);
+            const intents=ALL_INTENTS-(contentIntent.checked?0:MESSAGE_CONTENT);
             gatewayStage='identify-sent';
             send(2,{token:rawTok,intents,properties:{os:'browser',browser:'Discord Webhook Editor',device:'Discord Webhook Editor'}});
           }
@@ -200,6 +200,7 @@
     if(stopped)start();
   });
   window.addEventListener('whsender:gateway-toggle',()=>stopped?start():stop());
+  contentIntent.addEventListener('change',()=>emit('whsender:gateway-config-changed',{messageContent:contentIntent.checked}));
   window.addEventListener('whsender:gateway-config-changed',e=>{
     contentIntent.checked=!!(e.detail&&e.detail.messageContent);
     if(!stopped){stop();start()}

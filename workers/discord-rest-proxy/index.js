@@ -81,7 +81,7 @@ export default {
 
     const authorization = request.headers.get("Authorization") || "";
     if (!authorization.startsWith("Bot ") || authorization.length <= 4 || authorization.length > 512 ||
-        /[\\r\\n]/.test(authorization)) {
+        /[\r\n]/.test(authorization)) {
       return jsonError(401, "A bot Authorization header is required.", origin);
     }
 

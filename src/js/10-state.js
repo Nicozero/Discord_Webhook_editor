@@ -42,7 +42,7 @@ function redactDiagnosticText(value){
     .slice(0,2400);
 }
 function safeRestEndpoint(target){
-  try{const url=new URL(String(target),'https://discord.com');return url.pathname.replace(/(\\/webhooks\\/\\d+\\/)[^/]+/i,'$1[redacted]')+(url.search||'')}catch(e){return String(target||'').replace(/(\\/webhooks\\/\\d+\\/)[^/?]+/ig,'$1[redacted]')}}
+  try{const url=new URL(String(target),'https://discord.com');return url.pathname.replace(/(\/webhooks\/\d+\/)[^/]+/i,'$1[redacted]')+(url.search||'')}catch(e){return String(target||'').replace(/(\/webhooks\/\d+\/)[^/?]+/ig,'$1[redacted]')}}
 function restResponseDiagnostics(response,rawBody,body){
   const headers={};
   REST_DIAGNOSTIC_HEADERS.forEach(name=>{const value=response.headers.get(name);if(value)headers[name]=value.slice(0,300)});

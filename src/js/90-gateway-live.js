@@ -119,6 +119,10 @@
             const d=packet.d||{};emit('whsender:guild-role',{guild_id:d.guild_id,role:d.role});
           }else if(packet.t==='GUILD_ROLE_DELETE'){
             emit('whsender:guild-role-delete',packet.d||{});
+          }else if(packet.t==='GUILD_MEMBER_ADD'||packet.t==='GUILD_MEMBER_UPDATE'){
+            const d=packet.d||{};emit('whsender:guild-member',{guild_id:d.guild_id,member:d});
+          }else if(packet.t==='GUILD_MEMBER_REMOVE'){
+            emit('whsender:guild-member-remove',packet.d||{});
           }
           break;
         }

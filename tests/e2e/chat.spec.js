@@ -207,9 +207,10 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatMessages .chat-badge.app').nth(1)).toHaveCSS('background-color', 'rgb(36, 128, 70)');
   await expect(page.locator('#chatMessages .chat-badge.webhook')).toHaveCount(0);
   await expect(page.locator('#sub')).toHaveText('12 Online');
-  await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveText('Role Nick');
-  await expect(page.locator('#chatMessages .chat-message').first().locator('.body .mention').nth(0)).toHaveText('@Role Nick');
-  await expect(page.locator('#chatMessages .chat-message').first().locator('.body .mention').nth(1)).toHaveText('@Admin');
+  const historical = page.locator('#chatMessages .chat-message').filter({ hasText: 'Historical message' });
+  await expect(historical.locator('.nm')).toHaveText('Role Nick');
+  await expect(historical.locator('.body .mention').nth(0)).toHaveText('@Role Nick');
+  await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 
@@ -241,26 +242,11 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatMessages')).toContainText('Older history message');
   await page.locator('#chatMessages').evaluate(el => {
     el.scrollTop = 0;
-    const touch = (type, y) => {
-      const point = new Touch({ identifier: 1, target: el, clientX: 20, clientY: y });
-      const touches = type === 'touchend' ? [] : [point];
-      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [point] }));
-    };
-    touch('touchstart', 100);
-    touch('touchmove', 150);
-    if (el.querySelector('#chatPullRefresh')?.style.height !== '50px') throw new Error('pull buffer did not display its partial distance');
-    touch('touchend', 150);
-  });
-  await expect.poll(() => historyRequests).toBe(0);
-  await page.locator('#chatMessages').evaluate(el => {
-    const touch = (type, y) => {
-      const point = new Touch({ identifier: 2, target: el, clientX: 20, clientY: y });
-      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
-    };
-    touch('touchstart', 100);
-    touch('touchmove', 190);
-    if (el.querySelector('#chatPullRefresh')?.style.height !== '72px') throw new Error('pull threshold did not clamp to 72px');
-    touch('touchend', 190);
+    const point = new Touch({ identifier: 1, target: el, clientX: 20, clientY: 100 });
+    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [point], changedTouches: [point] }));
+    const moved = new Touch({ identifier: 1, target: el, clientX: 20, clientY: 190 });
+    el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [moved], changedTouches: [moved] }));
+    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [moved] }));
   });
   await expect.poll(() => historyRequests).toBe(1);
 
@@ -268,9 +254,26 @@ test('bot chat toggles Gateway and refreshes only while disconnected near the la
   await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
   await expect(page.locator('#chatView')).toHaveClass(/open/);
   await page.locator('#chatMessages').evaluate(el => {
-    el.scrollTop = el.scrollHeight - el.clientHeight - 100;
-    el.dispatchEvent(new Event('scroll'));
-    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+    const touch = (type, y, id) => {
+      const point = new Touch({ identifier: id, target: el, clientX: 20, clientY: y });
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
+    };
+    el.scrollTop = 0;
+    touch('touchstart', 100, 2);
+    touch('touchmove', 150, 2);
+    if (document.querySelector('#chatPullRefresh')?.style.height !== '50px') throw new Error('pull buffer did not display partial distance');
+    touch('touchend', 150, 2);
+  });
+  await expect.poll(() => historyRequests).toBe(1);
+  await page.locator('#chatMessages').evaluate(el => {
+    const touch = (type, y, id) => {
+      const point = new Touch({ identifier: id, target: el, clientX: 20, clientY: y });
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
+    };
+    touch('touchstart', 100, 3);
+    touch('touchmove', 190, 3);
+    if (document.querySelector('#chatPullRefresh')?.style.height !== '72px') throw new Error('pull threshold did not display 72px buffer');
+    touch('touchend', 190, 3);
   });
   await expect.poll(() => historyRequests).toBe(2);
   await page.locator('#chatbtn').click();

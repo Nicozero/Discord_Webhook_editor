@@ -38,6 +38,7 @@
     <div class="welcome" id="empty"></div>
     <div id="log"></div>
     <section id="chatView" aria-label="Channel chat">
+      <div id="chatPullRefresh" class="chat-pull-refresh" aria-live="polite">Pull down to refresh</div>
       <div id="chatMessages" aria-live="polite"></div>
     </section>
     <div id="preview" hidden></div>
@@ -117,7 +118,7 @@
         <div class="bar" id="bar">
           <button class="ibtn" id="plus" title="Attach or add embed" data-ic="addc"></button>
           <input type="file" id="filein" multiple hidden>
-          <div class="inwrap"><div id="message" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Message" spellcheck="true"></div><button class="ibtn" id="emojibtn" title="Emoji" data-ic="mood"></button></div>
+          <div class="inwrap"><div id="message" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Message" spellcheck="true"></div><div id="mentionPicker" class="mention-picker" role="listbox" hidden></div><button class="ibtn" id="emojibtn" title="Emoji" data-ic="mood"></button></div>
           <button class="ibtn" id="send" title="Send" data-ic="send"></button>
         </div>
       </div>

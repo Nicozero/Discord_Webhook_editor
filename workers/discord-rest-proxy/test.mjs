@@ -86,6 +86,14 @@ try {
   assert.equal(calls.length, 3);
   assert.equal(calls[2].url, "https://discord.com/api/v10/guilds/12345678901234567/members/22345678901234567");
   assert.equal(calls[2].init.headers.get("Authorization"), token);
+  const searchResponse = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/guilds/12345678901234567/members/search?query=alice&limit=8",
+    { headers: { Origin: origin, Authorization: token } },
+  ));
+  assert.equal(searchResponse.status, 200);
+  assert.equal(calls.length, 4);
+  assert.equal(calls[3].url, "https://discord.com/api/v10/guilds/12345678901234567/members/search?query=alice&limit=8");
+  assert.equal(calls[3].init.headers.get("Authorization"), token);
   console.log("Worker proxy tests passed.");
 } finally {
   globalThis.fetch = originalFetch;

@@ -6,6 +6,14 @@ function fmtTs(sec,style){
   return style==='t'?L({hour:'numeric',minute:'2-digit'}):style==='T'?L({timeStyle:'medium'}):style==='d'?L({dateStyle:'short'}):style==='D'?L({dateStyle:'long'}):style==='F'?L({dateStyle:'full',timeStyle:'short'}):L({dateStyle:'long',timeStyle:'short'});
 }
 const mdWrap=(tag,m,p)=>{const n=el(tag);mdInline(m[1],n);p.append(n)};
+let chatMentionResolver=()=>null;
+function setChatMentionResolver(fn){chatMentionResolver=typeof fn==='function'?fn:()=>null}
+function appendResolvedMention(parent,type,id,fallback){
+  const resolved=chatMentionResolver(type,id)||{};
+  const node=el('span',{class:'mention',text:resolved.text||fallback});
+  if(resolved.color)node.style.color=resolved.color;
+  parent.append(node);
+}
 function emojiImg(name,id,an,code,big){
   const sz=big?64:32,img=el('img',{class:'emoji'+(big?' jumbo':''),src:emojiSrc(id,an,sz),alt:':'+name+':',title:':'+name+':','data-code':code});
   img.dataset.emojiId=id;img.dataset.animated=an?'1':'0';img.dataset.emojiSize=String(sz);
@@ -19,8 +27,8 @@ const MD_RULES=[
  {re:/(`{1,2})([\s\S]*?[^`])\1(?!`)/,fn:(m,p)=>p.append(el('code',{text:m[2]}))},
  {re:/\\([\\`*_~|>#\-\[\]()<:@])/,fn:(m,p)=>p.append(m[1])},
  {re:/<(a?):(\w+):(\d+)>/,fn:(m,p)=>p.append(emojiImg(m[2],m[3],!!m[1],m[0],false))},
- {re:/<@([!&]?)(\d+)>/,fn:(m,p)=>p.append(el('span',{class:'mention',text:m[1]==='&'?'@unknown-role':'@unknown-user'}))},
- {re:/<#(\d+)>/,fn:(m,p)=>p.append(el('span',{class:'mention',text:'#'+(store.ccache[m[1]]||'unknown')}))},
+ {re:/<@&?(\d+)>|<@!(\d+)>/,fn:(m,p)=>appendResolvedMention(p,m[0].startsWith('<@&')?'role':'user',m[1]||m[2],m[0].startsWith('<@&')?'@unknown-role':'@unknown-user')},
+ {re:/<#(\d+)>/,fn:(m,p)=>appendResolvedMention(p,'channel',m[1],'#'+(store.ccache[m[1]]||'unknown'))},
  {re:/<t:(-?\d+)(?::([tTdDfFR]))?>/,fn:(m,p)=>p.append(el('span',{class:'mention',text:fmtTs(+m[1],m[2])}))},
  {re:/@(everyone|here)\b/,fn:(m,p)=>p.append(el('span',{class:'mention',text:m[0]}))},
  {re:/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/,fn:(m,p)=>{const a=el('a',{href:m[2],target:'_blank',rel:'noopener noreferrer'});mdInline(m[1],a);p.append(a)}},

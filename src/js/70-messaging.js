@@ -124,7 +124,7 @@ async function restJson(method,target,body,authHeader,absolute){
   const raw=await r.text().catch(()=>''),j=(()=>{try{return raw?JSON.parse(raw):null}catch(e){return null}})();
   if(!r.ok){
     const diagnostics=restResponseDiagnostics(r,raw,j);
-    const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint,method,requestId:diagnostics.requestId});
+    const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint,method,requestId:diagnostics.requestId,responseKind:diagnostics.responseKind,cfRay:diagnostics.cfRay});
     if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{...diagnostics,endpoint,method,transport:'http',responseReceived:true});
     throw error;
   }

@@ -117,11 +117,13 @@ export default {
         "X-RateLimit-Bucket",
         "X-RateLimit-Scope",
         "X-RateLimit-Global",
-        "X-Discord-Request-Id, X-Request-ID, CF-Ray, Server, Via, Date",
+        "X-Discord-Request-Id, X-Request-ID, X-Upstream-CF-Ray",
       ]) {
         const value = upstream.headers.get(name);
         if (value) responseHeaders.set(name, value);
       }
+      const upstreamRay = upstream.headers.get("CF-Ray");
+      if (upstreamRay) responseHeaders.set("X-Upstream-CF-Ray", upstreamRay);
       responseHeaders.set("Cache-Control", "no-store");
 
       return new Response(upstream.body, {

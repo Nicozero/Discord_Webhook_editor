@@ -29,6 +29,8 @@
   let socket=null,heartbeatTimer=0,firstHeartbeatTimer=0,reconnectTimer=0;
   let heartbeatInterval=0,heartbeatOutstanding=false,sequence=null,sessionId=null,resumeUrl=null,gatewayUrl=null;
   let stopped=true,connecting=false,resumeNext=false,reconnectAttempt=0,connectionGeneration=0;
+  let gatewayStage='idle',connectionOpenedAt=0;
+  const MAX_RECONNECT_ATTEMPTS=8;
   const GUILDS=1,GUILD_MESSAGES=512,MESSAGE_CONTENT=32768;
   const clearHeartbeat=()=>{
     if(heartbeatTimer)clearInterval(heartbeatTimer);
@@ -43,8 +45,10 @@
   };
   const scheduleReconnect=(resume,delay)=>{
     if(stopped||reconnectTimer)return;
+    if(reconnectAttempt>=MAX_RECONNECT_ATTEMPTS){fail('Gateway reconnect stopped after '+MAX_RECONNECT_ATTEMPTS+' consecutive attempts. Check the Activity Log, then retry manually.');return}
     resumeNext=!!resume;
-    const wait=delay===undefined?Math.min(1000*Math.pow(2,reconnectAttempt++),30000):delay;
+    const attempt=reconnectAttempt++;
+    const wait=delay===undefined?Math.min(1000*Math.pow(2,attempt),30000):delay;
     status.textContent='Disconnected. Reconnecting in '+Math.ceil(wait/1000)+'s…';
     reconnectTimer=setTimeout(()=>{reconnectTimer=0;openSocket()},wait);
   };
@@ -52,7 +56,7 @@
   const fail=(message,details=null)=>{stopped=true;connecting=false;clearHeartbeat();if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=0;disconnectButton.disabled=true;connectButton.disabled=false;status.textContent=message;if(typeof addActivity==='function')addActivity('Gateway connection failed',message,'bad',details)};
   const openSocket=()=>{
     if(stopped||connecting)return;
-    connecting=true;clearHeartbeat();
+    connecting=true;clearHeartbeat();gatewayStage='connecting';connectionOpenedAt=Date.now();
     const generation=++connectionGeneration;
     const base=(resumeNext&&sessionId&&resumeUrl)?resumeUrl:gatewayUrl;
     if(!base){fail('Discord did not provide a Gateway URL.');return}
@@ -61,21 +65,25 @@
     status.textContent=resumeNext&&sessionId?'Reconnecting and resuming…':'Connecting to Discord Gateway…';
     try{socket=new WebSocket(url.toString())}catch(e){connecting=false;scheduleReconnect(!!(sessionId&&resumeUrl));return}
     const current=socket;
-    current.onopen=()=>{if(generation!==connectionGeneration||stopped)return;connecting=false;status.textContent='Gateway connected; waiting for Hello…'};
+    current.onopen=()=>{if(generation!==connectionGeneration||stopped)return;connecting=false;gatewayStage='awaiting-hello';status.textContent='Gateway connected; waiting for Hello…'};
     current.onmessage=event=>{
       if(generation!==connectionGeneration||stopped)return;
       let packet;try{packet=JSON.parse(event.data)}catch(e){status.textContent='Received an unreadable Gateway packet.';return}
       if(packet.s!==undefined&&packet.s!==null)sequence=packet.s;
       switch(packet.op){
         case 10:{
-          heartbeatInterval=Number(packet.d&&packet.d.heartbeat_interval)||0;
-          if(!heartbeatInterval){fail('Gateway Hello did not include a heartbeat interval.');try{current.close(4002,'Missing heartbeat interval')}catch(e){}return}
+          const helloInterval=Number(packet.d&&packet.d.heartbeat_interval)||0;
+          if(!helloInterval){fail('Gateway Hello did not include a heartbeat interval.');try{current.close(4002,'Missing heartbeat interval')}catch(e){}return}
           clearHeartbeat();
+          heartbeatInterval=helloInterval;
+          gatewayStage='hello-received';
           firstHeartbeatTimer=setTimeout(()=>{heartbeat();heartbeatTimer=setInterval(heartbeat,heartbeatInterval)},Math.random()*heartbeatInterval);
           if(resumeNext&&sessionId&&resumeUrl){
+            gatewayStage='resume-sent';
             send(6,{token:rawTok,session_id:sessionId,seq:sequence});
           }else{
             const intents=GUILDS|GUILD_MESSAGES|(contentIntent.checked?MESSAGE_CONTENT:0);
+            gatewayStage='identify-sent';
             send(2,{token:rawTok,intents,properties:{os:'browser',browser:'Discord Webhook Editor',device:'Discord Webhook Editor'}});
           }
           break;
@@ -84,10 +92,10 @@
           if(packet.t==='READY'){
             sessionId=packet.d&&packet.d.session_id||null;
             resumeUrl=packet.d&&packet.d.resume_gateway_url||null;
-            resumeNext=false;reconnectAttempt=0;
+            resumeNext=false;reconnectAttempt=0;gatewayStage='ready';
             status.textContent='Live and connected. Listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway connected','Listening for new messages.','ok',{endpoint:'/gateway/bot',gatewayVersion:10});
           }else if(packet.t==='RESUMED'){
-            resumeNext=false;reconnectAttempt=0;
+            resumeNext=false;reconnectAttempt=0;gatewayStage='resumed';
             status.textContent='Connection resumed. Missed events restored; listening for new messages…';if(typeof addActivity==='function')addActivity('Gateway session resumed','Live message delivery restored.','ok',{event:'RESUMED'});
           }else if(packet.t==='MESSAGE_CREATE'){
             const m=packet.d||{};
@@ -99,11 +107,13 @@
           if(firstHeartbeatTimer){clearTimeout(firstHeartbeatTimer);firstHeartbeatTimer=0;if(!heartbeatTimer)heartbeatTimer=setInterval(heartbeat,heartbeatInterval)}
           heartbeat(true);break;
         case 7:
+          gatewayStage='server-requested-reconnect';
           status.textContent='Discord requested a reconnect…';
           try{current.close(4000,'Gateway requested reconnect')}catch(e){}
           scheduleReconnect(!!(sessionId&&resumeUrl),250);
           break;
         case 9:
+          gatewayStage='invalid-session';
           if(packet.d===true){status.textContent='Gateway asked to retry the current session…';scheduleReconnect(!!(sessionId&&resumeUrl),1500+Math.random()*3500)}
           else{clearSession();status.textContent='Gateway session expired. Starting a fresh session…';scheduleReconnect(false,1500+Math.random()*3500)}
           try{current.close(4000,'Invalid session')}catch(e){}
@@ -117,13 +127,15 @@
       clearHeartbeat();connecting=false;
       if(reconnectTimer)return;
       const code=event.code;
-      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.',{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});return}
+      const closeDetails={transport:'websocket',gatewayCloseCode:code,reason:event.reason||'',stage:gatewayStage,connectionDurationMs:connectionOpenedAt?Date.now()-connectionOpenedAt:null,heartbeatIntervalMs:heartbeatInterval||null,wasClean:event.wasClean,reconnectAttempt};
+      gatewayStage='closed';
+      if(code===4004){fail('Discord rejected the bot token (Gateway 4004). Reconnect with a valid bot token.',closeDetails);return}
       if(code===4010||code===4011||code===4012||code===4013||code===4014){
         const detail=code===4014?'Enable the requested privileged intent in the Developer Portal.':code===4013?'The requested Gateway intents are invalid.':'Discord rejected this Gateway configuration (close code '+code+').';
-        fail(detail,{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});return;
+        fail(detail,closeDetails);return;
       }
       if(code===4007||code===4009||code===1000||code===1001)clearSession();
-      if(code!==1000&&code!==1001&&typeof addActivity==='function')addActivity('Gateway disconnected','Connection closed; reconnect will be attempted.','pending',{transport:'websocket',gatewayCloseCode:code,reason:event.reason||''});
+      if(code!==1000&&code!==1001&&typeof addActivity==='function')addActivity('Gateway disconnected','Connection closed; reconnect will be attempted.','pending',closeDetails);
       scheduleReconnect(!!(sessionId&&resumeUrl));
     };
   };
@@ -148,7 +160,7 @@
     if(!auth||!auth.startsWith('Bot ')||!rawTok){status.textContent='Connect a bot token first. User-token sessions cannot use the Gateway bot connection.';return}
     const channel=channelInput.value.trim();
     if(!/^\d{17,20}$/.test(channel)){status.textContent='Enter a valid channel ID before connecting.';return}
-    stopped=false;connecting=true;connectButton.disabled=true;disconnectButton.disabled=false;status.textContent='Requesting Gateway URL…';
+    stopped=false;connecting=true;reconnectAttempt=0;gatewayStage='requesting-gateway-url';connectButton.disabled=true;disconnectButton.disabled=false;status.textContent='Requesting Gateway URL…';
     try{
       const gateway=await api('/gateway/bot',auth,{operation:'Get Gateway URL'});
       if(stopped)return;

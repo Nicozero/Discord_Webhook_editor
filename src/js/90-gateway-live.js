@@ -36,9 +36,9 @@
     heartbeatTimer=firstHeartbeatTimer=0;heartbeatOutstanding=false;heartbeatInterval=0;
   };
   const send=(op,d)=>{if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({op,d}))};
-  const heartbeat=()=>{
+  const heartbeat=(requested=false)=>{
     if(!socket||socket.readyState!==WebSocket.OPEN)return;
-    if(heartbeatOutstanding){status.textContent='Gateway heartbeat acknowledgement timed out. Reconnecting…';try{socket.close(4000,'Heartbeat acknowledgement timeout')}catch(e){}return}
+    if(heartbeatOutstanding&&!requested){status.textContent='Gateway heartbeat acknowledgement timed out. Reconnecting…';try{socket.close(4000,'Heartbeat acknowledgement timeout')}catch(e){}return}
     heartbeatOutstanding=true;send(1,sequence);
   };
   const scheduleReconnect=(resume,delay)=>{
@@ -71,8 +71,7 @@
           heartbeatInterval=Number(packet.d&&packet.d.heartbeat_interval)||0;
           if(!heartbeatInterval){fail('Gateway Hello did not include a heartbeat interval.');try{current.close(4002,'Missing heartbeat interval')}catch(e){}return}
           clearHeartbeat();
-          firstHeartbeatTimer=setTimeout(heartbeat,Math.random()*heartbeatInterval);
-          heartbeatTimer=setInterval(heartbeat,heartbeatInterval);
+          firstHeartbeatTimer=setTimeout(()=>{heartbeat();heartbeatTimer=setInterval(heartbeat,heartbeatInterval)},Math.random()*heartbeatInterval);
           if(resumeNext&&sessionId&&resumeUrl){
             send(6,{token:rawTok,session_id:sessionId,seq:sequence});
           }else{
@@ -96,7 +95,7 @@
           }
           break;
         }
-        case 1:heartbeat();break;
+        case 1:heartbeat(true);break;
         case 7:
           status.textContent='Discord requested a reconnect…';
           try{current.close(4000,'Gateway requested reconnect')}catch(e){}

@@ -903,8 +903,11 @@ async function api(path,a){
     try{
       r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:a},signal:controller.signal});
     }catch(e){
-      if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
-      throw Object.assign(new Error('network'),{net:true});
+      const errorName=e&&e.name||'Error';
+      const errorMessage=e&&e.message||'Unknown browser/network error';
+      console.warn('[Discord API] Request failed before a response was received.',{endpoint:path,errorName,errorMessage});
+      if(errorName==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
+      throw Object.assign(new Error('network'),{net:true,causeName:errorName,causeMessage:errorMessage});
     }finally{clearTimeout(timer)}
     if(r.status===429){
       const j=await r.json().catch(()=>({}));
@@ -919,7 +922,13 @@ async function api(path,a){
   }
   throw Object.assign(new Error('Discord rate limit persisted. Try again shortly.'),{status:429});
 }
-const errMsg=e=>e.net?'Could not reach discord.com. Open this file directly in Chrome, Firefox or Edge (not inside a preview pane) and pause any ad blocker for it.':e.timeout?'The Discord request timed out. Check your connection and try again.':e.status===401?'Discord rejected the token (401). Copy the whole token again.':e.status===403?'The token has no access to that (403).':e.message;
+const errMsg=e=>{
+  if(e&&e.net)return 'The browser could not complete the request to Discord. Open the GitHub Pages URL in a normal browser tab (not an embedded preview), then check your network, VPN/proxy/firewall, and browser extensions or ad blockers. For technical details, open Developer Tools and check Console and Network.';
+  if(e&&e.timeout)return 'The Discord request timed out. Check your connection and try again.';
+  if(e&&e.status===401)return 'Discord rejected the token (401). Copy the whole token again.';
+  if(e&&e.status===403)return 'The token has no access to that (403). Check the bot permissions and channel access.';
+  return e&&e.message?e.message:'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.';
+};
 function applyCache(w){
   const g=guildCache[w.guildId];if(g){w.guildName=g.name;w.guildIcon=g.icon}
   const c=store.ccache[w.channelId];if(c)w.channelName=c;

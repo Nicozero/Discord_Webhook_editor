@@ -275,6 +275,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
   await expect(page.locator('#chatView')).toHaveClass(/open/);
+  const disconnectedPullCount = historyRequests;
   await page.locator('#chatMessages').evaluate(el => {
     const touch = (type, y) => {
       const point = new Touch({ identifier: 2, target: el, clientX: 20, clientY: y });
@@ -288,7 +289,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
     if (document.querySelector('#chatPullRefresh')?.style.height !== '72px') throw new Error('pull threshold did not display 72px buffer');
     touch('touchend', 190);
   });
-  await expect.poll(() => historyRequests).toBe(2);
+  await expect.poll(() => historyRequests).toBe(disconnectedPullCount + 1);
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatView')).toHaveClass(/open/);

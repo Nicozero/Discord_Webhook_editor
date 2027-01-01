@@ -32,19 +32,14 @@
       <span class="vsep"></span><span class="topic" id="sub"></span>
     </div>
     <button class="ibtn live-disconnected" id="chatbtn" title="Live chat" aria-label="Live chat">LIVE</button>
-    <button class="ibtn" id="logbtn" title="General log" aria-label="General log">LOG</button>
-    <button class="ibtn" id="setbtn2" title="Settings" data-ic="gear"></button>
   </header>
 
   <div id="feed">
     <div class="welcome" id="empty"></div>
     <div id="log"></div>
     <section id="chatView" aria-label="Channel chat">
-      <div class="chat-toolbar">
-        <div class="chat-heading"><strong id="chatTitle">Channel chat</strong><span id="chatConnection">Live connection starts when chat is opened. Scroll up for older messages; scroll down to the latest message to refresh.</span></div>
-      </div>
+      <div class="chat-toolbar"><div class="chat-heading"><strong id="chatTitle">Channel chat</strong></div></div>
       <div id="chatMessages" aria-live="polite"></div>
-      <div id="chatStatus" role="status">Connect a bot token to load channel history.</div>
     </section>
     <div id="preview" hidden></div>
   </div>
@@ -151,6 +146,8 @@
 <section id="activityPanel" aria-label="General log"><div class="activity-head"><span>General log</span><button class="ghost" id="activityClear">Clear</button></div><div id="activityItems"></div></section>
 <div class="ov" id="mSettings"><div class="dlg">
   <h2>Settings</h2>
+  <label>ACTIVITY</label>
+  <button class="ghost" id="activityOpen" type="button">Open general log</button>
   <label>EMOJI</label>
   <label class="tgl"><input type="checkbox" id="animtoggle"> Play animated emoji in the emoji picker</label>
   <div class="hint">Off by default to save bandwidth: animated emoji in the picker stay still until you hover over them. Chat, preview and the message box always animate.</div>

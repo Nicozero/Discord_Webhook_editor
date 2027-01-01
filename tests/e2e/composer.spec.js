@@ -345,3 +345,25 @@ test('general log shows expandable Discord error diagnostics', async ({ page }) 
   await expect(entry.locator('pre')).toContainText('50001');
   await expect(entry.locator('pre')).toContainText('Missing Access');
 });
+
+
+test('a bot token rejected after login clears the remembered token and active session', async ({ page }) => {
+  await page.route('https://discord.com/api/v10/users/@me', async route => {
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'99',username:'RestoredBot',bot:true})});
+  });
+  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'123456789012345678',name:'Restore Server',icon:null}])});
+  });
+  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+    await route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({message:'401: Unauthorized',code:0})});
+  });
+  await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','test-bot-token'));
+  await page.reload();
+  await expect(page.locator('#tokstat')).toContainText('Signed in as RestoredBot');
+  await page.getByRole('button', {name:'Open chat history'}).click();
+  await page.getByRole('button', {name:'Load recent messages'}).click();
+  await expect(page.locator('#tokstat')).toContainText('remembered token was cleared');
+  expect(await page.evaluate(() => localStorage.getItem('whsender_bot_token_remembered'))).toBeNull();
+  await expect(page.locator('#upsub')).toContainText('Webhook mode');
+  await expect(page.locator('#proto-chat')).toContainText('Discord rejected the active bot token');
+});

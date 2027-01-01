@@ -263,7 +263,7 @@ test('mobile emoji picker keeps the same height from composer and editor entry p
 
 test('user-token connection loads servers without persisting the token', async ({ page }) => {
   const authHeaders = [];
-  await page.route('https://discord.com/api/v10/users/@me', async route => {
+  await page.route('**/api/v10/users/@me', async route => {
     authHeaders.push(route.request().headers().authorization);
     await route.fulfill({
       status: 200,
@@ -271,7 +271,7 @@ test('user-token connection loads servers without persisting the token', async (
       body: JSON.stringify({ id: '42', username: 'TestUser' })
     });
   });
-  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+  await page.route('**/api/v10/users/@me/guilds', async route => {
     authHeaders.push(route.request().headers().authorization);
     await route.fulfill({
       status: 200,
@@ -328,16 +328,16 @@ test('guild metadata loads from Gateway first and uses REST only for missing gui
     }
     window.WebSocket = MockGateway;
   });
-  await page.route('https://discord.com/api/v10/users/@me', async route => {
+  await page.route('**/api/v10/users/@me', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'99',username:'GatewayBot',bot:true})});
   });
-  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+  await page.route('**/api/v10/users/@me/guilds', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
       {id:'111111111111111111',name:'Gateway Server',icon:null},
       {id:'222222222222222222',name:'REST Fallback Server',icon:null}
     ])});
   });
-  await page.route('https://discord.com/api/v10/guilds/**', async route => {
+  await page.route('**/api/v10/guilds/**', async route => {
     const path = new URL(route.request().url()).pathname.replace('/api/v10','');
     restGuildPaths.push(path);
     if (path === '/guilds/222222222222222222/channels') {
@@ -375,11 +375,11 @@ test('guild metadata loads from Gateway first and uses REST only for missing gui
 
 test('remembered bot token is validated and reconnects on page reload', async ({ page }) => {
   const requests = [];
-  await page.route('https://discord.com/api/v10/users/@me', async route => {
+  await page.route('**/api/v10/users/@me', async route => {
     requests.push(route.request().headers().authorization);
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'99',username:'RestoredBot',bot:true})});
   });
-  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+  await page.route('**/api/v10/users/@me/guilds', async route => {
     requests.push(route.request().headers().authorization);
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'123456789012345678',name:'Restore Server',icon:null}])});
   });
@@ -394,7 +394,7 @@ test('remembered bot token is validated and reconnects on page reload', async ({
 
 test('rejected remembered bot token is cleared instead of treated as connected', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','expired-bot-token'));
-  await page.route('https://discord.com/api/v10/users/@me', async route => {
+  await page.route('**/api/v10/users/@me', async route => {
     await route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({message:'401: Unauthorized',code:0})});
   });
   await page.reload();
@@ -425,13 +425,13 @@ test('general log shows expandable Discord error diagnostics', async ({ page }) 
 
 
 test('a bot token rejected after login clears the remembered token and active session', async ({ page }) => {
-  await page.route('https://discord.com/api/v10/users/@me', async route => {
+  await page.route('**/api/v10/users/@me', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'99',username:'RestoredBot',bot:true})});
   });
-  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+  await page.route('**/api/v10/users/@me/guilds', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'123456789012345678',name:'Restore Server',icon:null}])});
   });
-  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+  await page.route('**/api/v10/channels/123456789012345678/messages?limit=50', async route => {
     await route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({message:'401: Unauthorized',code:0})});
   });
   await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','test-bot-token'));
@@ -448,7 +448,7 @@ test('a bot token rejected after login clears the remembered token and active se
 });
 
 test('General log captures raw HTTP error diagnostics without logging authorization', async ({ page }) => {
-  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+  await page.route('**/api/v10/channels/123456789012345678/messages?limit=50', async route => {
     await route.fulfill({
       status: 403,
       contentType: 'text/html; charset=utf-8',
@@ -472,7 +472,7 @@ test('General log captures raw HTTP error diagnostics without logging authorizat
 });
 
 test('empty channel history does not blame Message Content intent', async ({ page }) => {
-  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+  await page.route('**/api/v10/channels/123456789012345678/messages?limit=50', async route => {
     await route.fulfill({status:200,contentType:'application/json',body:'[]'});
   });
   await page.evaluate(() => { auth='Bot test-token'; rawTok='test-token'; });
@@ -487,7 +487,7 @@ test('empty channel history does not blame Message Content intent', async ({ pag
 
 test('General log records rate-limit headers and successful retry', async ({ page }) => {
   let attempts=0;
-  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+  await page.route('**/api/v10/channels/123456789012345678/messages?limit=50', async route => {
     attempts++;
     if(attempts===1){
       await route.fulfill({status:429,contentType:'application/json',headers:{'retry-after':'0.01','x-ratelimit-scope':'user'},body:JSON.stringify({message:'You are being rate limited.',retry_after:0.01,global:false})});

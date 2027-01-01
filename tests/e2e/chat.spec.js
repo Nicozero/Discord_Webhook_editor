@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('bot chat shows live status and uses scroll-driven history without refreshing on reopen', async ({ page }) => {
+test('bot chat toggles Gateway and refreshes only while disconnected near the latest messages', async ({ page }) => {
   const guildId = '123456789012345678';
   const channelId = '223456789012345678';
   const roleId = '323456789012345678';
@@ -174,12 +174,13 @@ test('bot chat shows live status and uses scroll-driven history without refreshi
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatView')).toHaveClass(/open/);
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
-  await expect(page.locator('#chatConnection')).toContainText('Live and connected');
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
-  await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent')).toHaveCount(0);
+  await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);
+  await expect(page.locator('#preview')).toBeHidden();
   await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('Admin');
   await expect(page.locator('#chatMessages .chat-badge.app')).toHaveText('APP');
+  await expect(page.locator('#chatMessages .chat-badge.app')).toHaveCSS('background-color', 'rgb(88, 101, 242)');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 
@@ -210,15 +211,25 @@ test('bot chat shows live status and uses scroll-driven history without refreshi
   await expect.poll(() => olderRequests).toBe(1);
   await expect(page.locator('#chatMessages')).toContainText('Older history message');
   await page.locator('#chatMessages').evaluate(el => {
-    el.scrollTop = el.scrollHeight;
+    el.scrollTop = el.scrollHeight - el.clientHeight - 350;
+    el.dispatchEvent(new Event('scroll'));
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
+  });
+  await expect.poll(() => historyRequests).toBe(1);
+
+  await page.locator('#chatbtn').click();
+  await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
+  await expect(page.locator('#chatView')).toHaveClass(/open/);
+  await page.locator('#chatMessages').evaluate(el => {
+    el.scrollTop = el.scrollHeight - el.clientHeight - 100;
     el.dispatchEvent(new Event('scroll'));
     el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
   });
   await expect.poll(() => historyRequests).toBe(2);
-
   await page.locator('#chatbtn').click();
-  await page.locator('#chatbtn').click();
+  await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatView')).toHaveClass(/open/);
-  await expect.poll(() => historyRequests).toBe(2);
+  await page.locator('#chatbtn').click();
+  await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
   await expect(page.locator('#chatMessages .chat-deleted')).toHaveCount(1);
 });

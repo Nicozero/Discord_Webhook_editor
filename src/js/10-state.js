@@ -12,6 +12,7 @@ function applyProfile(p){profileFields.forEach(k=>{if(p[k]!==undefined)store[k]=
 if(!Array.isArray(store.profiles)||!store.profiles.length){const first={id:profileId(),label:'Default',...profileSnapshot()};store.profiles=[first];store.activeProfileId=first.id}else{store.profiles=store.profiles.filter(p=>p&&typeof p.id==='string');if(!store.profiles.length){const first={id:profileId(),label:'Default',...profileSnapshot()};store.profiles=[first];store.activeProfileId=first.id}if(!store.profiles.some(p=>p.id===store.activeProfileId))store.activeProfileId=store.profiles[0].id;applyProfile(activeProfile())}
 store.profiles.forEach(p=>{if(p.name==='Yoshino_Koharu')p.name='Discord';if(Array.isArray(p.avatars))p.avatars=p.avatars.filter(u=>!String(u).includes('avatar_Yoshino_Koharu_mk2.png'))});
 const save=()=>{try{const p=activeProfile();if(p)Object.assign(p,profileSnapshot());localStorage.setItem('whsender2',JSON.stringify(store))}catch(e){warnSave()}};
+const BOT_REST_PROXY='https://discord-webhook-editor-rest-proxy.nicozeronico.workers.dev';
 let auth=null;const guildCache={};
 store.ccache=store.ccache||{};Object.assign(guildCache,store.gcache||{});
 let restBlocked=false;
@@ -67,7 +68,8 @@ async function api(path,a,options={}){
     let r;
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
     try{
-      r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:a},signal:controller.signal});
+      const target=a&&a.startsWith('Bot ')?BOT_REST_PROXY+'/api/v10'+path:'https://discord.com/api/v10'+path;
+      r=await fetch(target,{headers:{Authorization:a},signal:controller.signal});
     }catch(e){
       const errorName=e&&e.name||'Error';
       const errorMessage=redactDiagnosticText(e&&e.message||'Unknown browser/network error');

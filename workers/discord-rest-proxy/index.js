@@ -34,7 +34,7 @@ function corsHeaders(origin) {
     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept",
     "Access-Control-Expose-Headers":
-      "Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Reset-After, X-RateLimit-Bucket, X-RateLimit-Scope, X-RateLimit-Global, X-Discord-Request-Id",
+      "Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Reset-After, X-RateLimit-Bucket, X-RateLimit-Scope, X-RateLimit-Global, X-Discord-Request-Id, X-Request-ID, X-Upstream-CF-Ray",
     "Access-Control-Max-Age": "600",
     "Vary": "Origin",
   };
@@ -117,7 +117,8 @@ export default {
         "X-RateLimit-Bucket",
         "X-RateLimit-Scope",
         "X-RateLimit-Global",
-        "X-Discord-Request-Id, X-Request-ID, X-Upstream-CF-Ray",
+        "X-Discord-Request-Id",
+        "X-Request-ID",
       ]) {
         const value = upstream.headers.get(name);
         if (value) responseHeaders.set(name, value);

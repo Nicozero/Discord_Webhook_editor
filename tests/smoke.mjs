@@ -59,7 +59,7 @@ assert.equal(valid('https://attacker@discord.com/api/webhooks/123456/token'), fa
 
 
 const errorFormatterStart = html.indexOf('const errMsg=e=>{');
-const errorFormatterEnd = html.indexOf('\\n};', errorFormatterStart);
+const errorFormatterEnd = html.indexOf('\n};', errorFormatterStart);
 assert.ok(errorFormatterStart >= 0 && errorFormatterEnd > errorFormatterStart, 'general Discord error formatter must exist');
 const errorFormatterSource = html.slice(errorFormatterStart, errorFormatterEnd + 3);
 const errorContext = {};

@@ -63,3 +63,5 @@ assert.match(html, /Live Gateway connection/);
 assert.match(html, /MESSAGE_CREATE/);
 assert.match(html, /HEARTBEAT_ACK|case 11/);
 assert.match(html, /resume_gateway_url/);
+assert.match(html, /connecting=false;openSocket\(\)/);
+assert.match(html, /resume_gateway_url/);

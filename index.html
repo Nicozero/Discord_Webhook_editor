@@ -909,6 +909,8 @@ function redactDiagnosticText(value){
     .replace(/\b[\w-]{20,}\.[\w-]{6,}\.[\w-]{20,}\b/g,'[redacted token]')
     .slice(0,2400);
 }
+function safeRestEndpoint(target){
+  try{const url=new URL(String(target),'https://discord.com');return url.pathname.replace(/(\/webhooks\/\d+\/)[^/]+/i,'$1[redacted]')+(url.search||'')}catch(e){return String(target||'').replace(/(\/webhooks\/\d+\/)[^/?]+/ig,'$1[redacted]')}}
 function restResponseDiagnostics(response,rawBody,body){
   const headers={};
   REST_DIAGNOSTIC_HEADERS.forEach(name=>{const value=response.headers.get(name);if(value)headers[name]=value.slice(0,300)});
@@ -942,7 +944,7 @@ async function api(path,a,options={}){
         timeout,net:!timeout,causeName:errorName,causeMessage:errorMessage,endpoint:path,operation
       });
       if(typeof addActivity==='function')addActivity(operation+' failed',errMsg(error),'bad',{
-        operation,endpoint:path,method:'GET',transport:'fetch',
+        operation,endpoint:safeRestEndpoint(path),method:'GET',transport:'fetch',
         responseReceived:false,failureType:timeout?'timeout':'network',
         causeName:errorName,causeMessage:errorMessage
       });
@@ -963,7 +965,7 @@ async function api(path,a,options={}){
         rateLimitGlobal:(body&&body.global===true)||r.headers.get('x-ratelimit-global')==='true'
       });
       if(attempt===maxRateLimitRetries||retrySeconds===null||retrySeconds>30){
-        const detail={...diagnostics,operation,endpoint:path,method:'GET',
+        const detail={...diagnostics,operation,endpoint:safeRestEndpoint(path),method:'GET',
           retryAttempts,retryAfterSeconds:retrySeconds,
           rateLimitScope:error.rateLimitScope,rateLimitGlobal:error.rateLimitGlobal,
           retryStoppedReason:attempt===maxRateLimitRetries?'retry limit reached':
@@ -973,6 +975,7 @@ async function api(path,a,options={}){
         throw error;
       }
       retryAttempts++;
+      if(typeof addActivity==='function')addActivity(operation+' rate limited; retrying','Discord returned HTTP 429. Retrying after '+retrySeconds+' seconds.','pending',{...diagnostics,operation,endpoint:safeRestEndpoint(path),method:'GET',retryAttempt:retryAttempts,retryAfterSeconds:retrySeconds,rateLimitScope:error.rateLimitScope,rateLimitGlobal:error.rateLimitGlobal});
       await new Promise(resolve=>setTimeout(resolve,Math.ceil(retrySeconds*1000)+100));
       continue;
     }
@@ -983,7 +986,7 @@ async function api(path,a,options={}){
         operation,responseKind:diagnostics.responseKind,cfRay:diagnostics.cfRay
       });
       if(typeof addActivity==='function')addActivity(operation+' failed',errMsg(error),'bad',{
-        ...diagnostics,operation,endpoint:path,method:'GET',transport:'http',
+        ...diagnostics,operation,endpoint:safeRestEndpoint(path),method:'GET',transport:'http',
         responseReceived:true
       });
       if(r.status===401&&a===auth&&typeof auth==='string'&&auth.startsWith('Bot ')){
@@ -992,13 +995,14 @@ async function api(path,a,options={}){
       }
       throw error;
     }
+    if(retryAttempts&&typeof addActivity==='function')addActivity(operation+' succeeded after rate-limit retry','Discord returned HTTP '+r.status+' after '+retryAttempts+' retry attempt(s).','ok',{operation,endpoint:safeRestEndpoint(path),method:'GET',httpStatus:r.status,retryAttempts});
     if(!rawBody)return null;
     if(body!==null)return body;
     const error=Object.assign(new Error('Discord returned a successful HTTP status but the response was not valid JSON.'),{
       status:r.status,endpoint:path,operation
     });
     if(typeof addActivity==='function')addActivity(operation+' response could not be parsed',errMsg(error),'bad',{
-      ...diagnostics,operation,endpoint:path,method:'GET',transport:'http',
+      ...diagnostics,operation,endpoint:safeRestEndpoint(path),method:'GET',transport:'http',
       responseReceived:true,parseError:'Response body was not valid JSON'
     });
     throw error;
@@ -2574,10 +2578,13 @@ async function fetchDiscord(url,options={},maxRetries=3){
       if(e.name==='AbortError')throw Object.assign(new Error('request timed out'),{timeout:true});
       throw Object.assign(new Error('network'),{net:true});
     }finally{clearTimeout(timer)}
-    if(response.status===429&&attempt<maxRetries){
-      const j=await response.clone().json().catch(()=>({}));
-      const retry=Number(j.retry_after),delay=Number.isFinite(retry)&&retry>0?Math.min(retry*1000,30000):1000;
-      await new Promise(resolve=>setTimeout(resolve,delay+100));
+    if(response.status===429){
+      const raw=await response.clone().text().catch(()=>''),body=(()=>{try{return JSON.parse(raw)}catch(e){return null}})();
+      const fromBody=Number(body&&body.retry_after),fromHeader=Number(response.headers.get('retry-after'));
+      const retrySeconds=Number.isFinite(fromBody)&&fromBody>0?fromBody:Number.isFinite(fromHeader)&&fromHeader>0?fromHeader:null;
+      if(attempt>=maxRetries||retrySeconds===null||retrySeconds>30)return response;
+      if(typeof addActivity==='function')addActivity('Discord request rate limited; retrying','HTTP 429. Retrying after '+retrySeconds+' seconds.','pending',{endpoint:safeRestEndpoint(url),method:options.method||'GET',...restResponseDiagnostics(response,raw,body),retryAttempt:attempt+1,retryAfterSeconds:retrySeconds});
+      await new Promise(resolve=>setTimeout(resolve,Math.ceil(retrySeconds*1000)+100));
       continue;
     }
     return response;
@@ -2585,9 +2592,20 @@ async function fetchDiscord(url,options={},maxRetries=3){
 }
 async function restJson(method,target,body,authHeader,absolute){
   const headers={};if(body)headers['Content-Type']='application/json';if(authHeader)headers.Authorization=authHeader;
-  const r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined});
-  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
-  if(!r.ok){const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint:target});if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{endpoint:target,method,httpStatus:r.status,statusText:r.statusText||'',discordCode:error.discordCode,discordMessage:error.discordMessage});throw error;}
+  const endpoint=safeRestEndpoint(target);
+  let r;
+  try{r=await fetchDiscord(absolute?target:'https://discord.com/api/v10'+target,{method,headers,body:body?JSON.stringify(body):undefined})}
+  catch(e){
+    if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(e),'bad',{endpoint,method,transport:'fetch',responseReceived:false,failureType:e&&e.timeout?'timeout':'network',causeName:e&&e.name||'',causeMessage:e&&e.message||''});
+    throw Object.assign(e,{endpoint,method});
+  }
+  const raw=await r.text().catch(()=>''),j=(()=>{try{return raw?JSON.parse(raw):null}catch(e){return null}})();
+  if(!r.ok){
+    const diagnostics=restResponseDiagnostics(r,raw,j);
+    const error=Object.assign(new Error((j&&j.message)||('HTTP '+r.status)),{status:r.status,discordCode:j&&j.code!==undefined?j.code:null,discordMessage:j&&j.message||'',endpoint,method,requestId:diagnostics.requestId});
+    if(typeof addActivity==='function')addActivity('Discord REST request failed',errMsg(error),'bad',{...diagnostics,endpoint,method,transport:'http',responseReceived:true});
+    throw error;
+  }
   return j;
 }
 const tStat=(m,bad)=>{const n=$('t_stat');n.style.color=bad?'var(--red)':'var(--green)';n.textContent=m};
@@ -2827,8 +2845,8 @@ $('impfile').onchange=async e=>{
       const messages=await api(query,auth,{operation:older?'Load older channel history':'Load recent channel history'});
       if(!Array.isArray(messages))throw new Error('Discord returned an unexpected message list.');
       if(!older){chatMessages.replaceChildren();activeChannel=id;beforeId=''}
-      if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages,older);chatStatus.textContent='Loaded '+messages.length+' messages.'}
-      else chatStatus.textContent=older?'No older messages found.':'Discord returned an empty message list. Check the bot’s effective View Channel and Read Message History permissions. Discord documents that missing Read Message History can produce an empty list; Message Content intent affects message content fields, not whether this endpoint returns the list.';
+      if(messages.length){beforeId=messages[messages.length-1].id;renderChatMessages(messages,older);chatStatus.textContent='Loaded '+messages.length+' messages. If content, embeds, attachments, components or poll fields are empty, check the app’s Message Content privileged intent; it also applies to HTTP API responses.'}
+      else chatStatus.textContent=older?'No older messages found.':'Discord returned an empty message list. Check the bot’s effective View Channel and Read Message History permissions; missing Read Message History can produce an empty list. Message Content intent affects content, embeds, attachments, components and poll fields across REST and Gateway responses, but does not make this message list empty.';
       olderButton.hidden=messages.length<50;
     }catch(e){chatStatus.textContent=errMsg(e)}
     finally{loading=false}

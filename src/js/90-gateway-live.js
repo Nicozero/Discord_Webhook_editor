@@ -150,7 +150,7 @@
     if(!/^\d{17,20}$/.test(channel)){status.textContent='Enter a valid channel ID before connecting.';return}
     stopped=false;connecting=true;connectButton.disabled=true;disconnectButton.disabled=false;status.textContent='Requesting Gateway URL…';
     try{
-      const gateway=await api('/gateway/bot',auth);
+      const gateway=await api('/gateway/bot',auth,{operation:'Get Gateway URL'});
       if(stopped)return;
       if(!gateway||typeof gateway.url!=='string'||!gateway.url.startsWith('wss://'))throw new Error('Discord did not return a secure Gateway URL.');
       gatewayUrl=gateway.url;resumeNext=false;clearSession();connecting=false;openSocket();

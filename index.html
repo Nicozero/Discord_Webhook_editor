@@ -943,6 +943,7 @@ async function api(path,a,options={}){
       const error=Object.assign(new Error(timeout?'Discord request timed out':'Discord request failed before an HTTP response was received.'),{
         timeout,net:!timeout,causeName:errorName,causeMessage:errorMessage,endpoint:path,operation
       });
+      console.warn('[Discord API] Request failed before a response was received.',{endpoint:safeRestEndpoint(path),operation,failureType:timeout?'timeout':'network',causeName:errorName,causeMessage:errorMessage});
       if(typeof addActivity==='function')addActivity(operation+' failed',errMsg(error),'bad',{
         operation,endpoint:safeRestEndpoint(path),method:'GET',transport:'fetch',
         responseReceived:false,failureType:timeout?'timeout':'network',

@@ -216,7 +216,7 @@
     if(!hasLoadedHistory||channel!==activeChannel)refreshHistory();
   }
   button.addEventListener('click',()=>{
-    if(!opened){openChat();return;}
+    if(!opened||!botReady()||!hasLoadedHistory){openChat();return;}
     emit('whsender:gateway-toggle');
   });
   const refreshFromUserScroll=()=>{
@@ -256,7 +256,7 @@
     const d=e.detail||{},g=rolesByGuild.get(d.guild_id);if(g)g.delete(d.role_id);renderMessages(true);
   });
   window.addEventListener('whsender:gateway-status',e=>{
-    const d=e.detail||{};liveConnected=!!d.connected;
+    const d=e.detail||{};liveConnected=!!d.connected;userDownIntent=false;
     button.classList.toggle('live-connected',liveConnected);
     button.classList.toggle('live-disconnected',!d.connected);
     button.title=d.connected?'Live chat connected':'Live chat disconnected';

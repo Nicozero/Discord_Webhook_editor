@@ -363,7 +363,7 @@ test('a bot token rejected after login clears the remembered token and active se
   await page.locator('#setbtn').click();
   await page.locator('#tokbtn').click();
   await page.getByRole('button', {name:'Open chat history'}).click();
-  await page.locator('#proto-chat input').fill('123456789012345678');
+  await page.locator('#proto-chat input[type="text"]').fill('123456789012345678');
   await page.getByRole('button', {name:'Load recent messages'}).click();
   await expect(page.locator('#tokstat')).toContainText('remembered token was cleared');
   expect(await page.evaluate(() => localStorage.getItem('whsender_bot_token_remembered'))).toBeNull();
@@ -402,7 +402,7 @@ test('empty channel history does not blame Message Content intent', async ({ pag
   await page.locator('#setbtn').click();
   await page.locator('#tokbtn').click();
   await page.getByRole('button',{name:'Open chat history'}).click();
-  await page.locator('#proto-chat input').fill('123456789012345678');
+  await page.locator('#proto-chat input[type="text"]').fill('123456789012345678');
   await page.getByRole('button',{name:'Load recent messages'}).click();
   await expect(page.locator('#proto-chat .proto-status').first()).toContainText('Read Message History');
   await expect(page.locator('#proto-chat .proto-status').first()).toContainText('does not make this message list empty');

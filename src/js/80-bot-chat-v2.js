@@ -30,7 +30,6 @@
     try{if(remember){localStorage.setItem(REMEMBER_KEY,rawTok);sessionStorage.removeItem(SESSION_KEY)}else{sessionStorage.setItem(SESSION_KEY,rawTok);localStorage.removeItem(REMEMBER_KEY)}}catch(e){console.warn('Could not persist the bot token in browser storage.')}
   };
   const savedBotToken=readStoredBotToken();
-  if(savedBotToken){auth='Bot '+savedBotToken;rawTok=savedBotToken}
   const oldTokGo=$('tokgo').onclick;
   const rememberWrap=document.createElement('label');rememberWrap.className='proto-remember';
   const rememberBox=document.createElement('input');rememberBox.type='checkbox';rememberBox.id='tokremember';
@@ -38,10 +37,31 @@
   const rememberText=document.createElement('span');rememberText.textContent='Remember bot token on this device';
   rememberWrap.append(rememberBox,rememberText);$('tok').insertAdjacentElement('afterend',rememberWrap);
   const syncRemember=()=>{rememberWrap.hidden=$('toktype').value==='user'};$('toktype').addEventListener('change',syncRemember);syncRemember();
-  $('tokgo').onclick=async()=>{if(typeof oldTokGo==='function')await oldTokGo();if(botReady()){persistBotToken(rememberBox.checked);$('upsub').textContent='Bot connected · chat history and Components V2 available'}else if(auth){clearStoredBotToken();$('upsub').textContent='User token connected · bot chat prototype unavailable'}};
+  $('tokgo').onclick=async()=>{
+    const submittedToken=$('tok').value.trim().replace(/^[\"']+|[\"']+$/g,'').replace(/^Bot\s+/i,'');
+    const result=typeof oldTokGo==='function'?await oldTokGo():{ok:false};
+    if(result&&result.ok&&result.bot&&rawTok===submittedToken){
+      persistBotToken(rememberBox.checked);
+      $('upsub').textContent='Bot connected · chat history and Components V2 available';
+    }else if(result&&result.ok&&!result.bot){
+      clearStoredBotToken();
+      $('upsub').textContent='User token connected · bot chat prototype unavailable';
+    }
+    return result;
+  };
   const oldForget=$('tokforget').onclick;
   $('tokforget').onclick=()=>{clearStoredBotToken();if(typeof oldForget==='function')oldForget()};
-  if(savedBotToken)$('tokstat').textContent='Bot token restored from '+(function(){try{return localStorage.getItem(REMEMBER_KEY)?'Remember me':'this browser session'}catch(e){return 'browser storage'}})()+'. Reconnect to refresh the server list.';
+  if(savedBotToken){
+    const wasRemembered=(()=>{try{return !!localStorage.getItem(REMEMBER_KEY)}catch(e){return false}})();
+    $('toktype').value='bot';rememberBox.checked=wasRemembered;$('tok').value=savedBotToken;
+    $('tokstat').textContent='Validating saved bot token…';
+    Promise.resolve().then(()=>$('tokgo').onclick()).then(result=>{
+      if(result&&!result.ok&&result.status===401){
+        clearStoredBotToken();
+        $('tokstat').textContent+=' Saved token was rejected and has been removed.';
+      }
+    });
+  }
 
   const chat=overlay('proto-chat','Channel chat history','Fetch recent Discord messages using the connected bot. The bot needs View Channel and Read Message History permissions.');
   const chatChannel=channelInput(chat.dlg,'CHANNEL ID',selectedChannel());

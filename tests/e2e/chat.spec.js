@@ -208,10 +208,11 @@ test('bot chat shows live status and uses scroll-driven history without refreshi
     if (el.scrollHeight <= el.clientHeight) throw new Error('chat fixture did not overflow');
   });
   await expect.poll(() => olderRequests).toBe(1);
+  await expect(page.locator('#chatMessages')).toContainText('Older history message');
   await page.locator('#chatMessages').evaluate(el => {
-    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
     el.scrollTop = el.scrollHeight;
     el.dispatchEvent(new Event('scroll'));
+    el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true }));
   });
   await expect.poll(() => historyRequests).toBe(2);
 

@@ -935,7 +935,7 @@ async function api(path,a){
 const errMsg=e=>{
   if(e&&e.net)return 'The browser could not complete the request to Discord. Open the GitHub Pages URL in a normal browser tab (not an embedded preview), then check your network, VPN/proxy/firewall, and browser extensions or ad blockers. For technical details, open Developer Tools and check Console and Network.';
   if(e&&e.timeout)return 'The Discord request timed out. Check your connection and try again.';
-  if(e&&e.status===401)return 'Discord rejected the request (HTTP 401). Check the bot token.';
+  if(e&&e.status===401)return 'Discord rejected the token (HTTP 401). Copy the whole token again.';
   if(e&&e.status===403)return 'Discord denied this request (HTTP 403). '+(e.discordMessage||'Check the bot permissions and channel access.');
   return e&&e.message?e.message:'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.';
 };

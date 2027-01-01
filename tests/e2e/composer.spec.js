@@ -295,6 +295,37 @@ test('user-token connection loads servers without persisting the token', async (
 });
 
 
+
+test('remembered bot token is validated and reconnects on page reload', async ({ page }) => {
+  const requests = [];
+  await page.route('https://discord.com/api/v10/users/@me', async route => {
+    requests.push(route.request().headers().authorization);
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'99',username:'RestoredBot',bot:true})});
+  });
+  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+    requests.push(route.request().headers().authorization);
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'123456789012345678',name:'Restore Server',icon:null}])});
+  });
+  await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','test-bot-token'));
+  await page.reload();
+  await expect(page.locator('#tokstat')).toContainText('Signed in as RestoredBot');
+  await expect(page.locator('#srvlist .srow')).toHaveCount(1);
+  await expect(page.locator('#upsub')).toContainText('Bot connected');
+  expect(requests).toEqual(['Bot test-bot-token','Bot test-bot-token']);
+  expect(await page.evaluate(() => localStorage.getItem('whsender_bot_token_remembered'))).toBe('test-bot-token');
+});
+
+test('rejected remembered bot token is cleared instead of treated as connected', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('whsender_bot_token_remembered','expired-bot-token'));
+  await page.route('https://discord.com/api/v10/users/@me', async route => {
+    await route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({message:'401: Unauthorized',code:0})});
+  });
+  await page.reload();
+  await expect(page.locator('#tokstat')).toContainText('Saved token was rejected and has been removed');
+  expect(await page.evaluate(() => localStorage.getItem('whsender_bot_token_remembered'))).toBeNull();
+  await expect(page.locator('#upsub')).not.toContainText('Bot connected');
+});
+
 test('general log shows expandable Discord error diagnostics', async ({ page }) => {
   await page.locator('#logbtn').click();
   const panel = page.locator('#activityPanel');

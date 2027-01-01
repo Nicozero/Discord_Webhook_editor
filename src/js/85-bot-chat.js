@@ -220,6 +220,7 @@
   button.addEventListener('click',()=>opened?closeChat():openChat());
   messages.addEventListener('wheel',e=>{if(e.deltaY>0)userDownIntent=true},{passive:true});
   messages.addEventListener('touchstart',e=>{touchStartY=e.touches&&e.touches[0]?e.touches[0].clientY:0},{passive:true});
+  messages.addEventListener('touchmove',e=>{const y=e.touches&&e.touches[0]?e.touches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY)userDownIntent=true},{passive:true});
   messages.addEventListener('touchend',e=>{const y=e.changedTouches&&e.changedTouches[0]?e.changedTouches[0].clientY:touchStartY;if(touchStartY&&y<touchStartY)userDownIntent=true;touchStartY=0},{passive:true});
   messages.addEventListener('keydown',e=>{if(['ArrowDown','PageDown','End'].includes(e.key))userDownIntent=true});
   messages.addEventListener('scroll',()=>{
@@ -254,6 +255,7 @@
     button.classList.toggle('live-connected',!!d.connected);
     button.classList.toggle('live-disconnected',!d.connected);
     button.title=d.connected?'Live chat connected':'Live chat disconnected';
+    button.setAttribute('aria-label',button.title);
   });
   button.classList.add('live-disconnected');
   $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;button.classList.remove('live-connected');button.classList.add('live-disconnected');say('Bot token forgotten. Connect a bot token to reopen chat.')});

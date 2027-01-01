@@ -293,3 +293,24 @@ test('user-token connection loads servers without persisting the token', async (
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   expect(stored).not.toContain('test-user-token');
 });
+
+
+test('general log shows expandable Discord error diagnostics', async ({ page }) => {
+  await page.locator('#logbtn').click();
+  const panel = page.locator('#activityPanel');
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute('aria-label', 'General log');
+  await expect(panel.locator('.activity-head')).toContainText('General log');
+  await page.evaluate(() => addActivity('Discord API request failed', 'Discord denied this request (HTTP 403).', 'bad', {
+    endpoint: '/gateway/bot',
+    method: 'GET',
+    httpStatus: 403,
+    discordCode: 50001,
+    discordMessage: 'Missing Access'
+  }));
+  const entry = panel.locator('.activity-item').first();
+  await expect(entry).toContainText('Discord API request failed');
+  await entry.locator('summary').click();
+  await expect(entry.locator('pre')).toContainText('50001');
+  await expect(entry.locator('pre')).toContainText('Missing Access');
+});

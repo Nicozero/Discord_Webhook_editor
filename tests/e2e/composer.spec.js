@@ -296,6 +296,83 @@ test('user-token connection loads servers without persisting the token', async (
 
 
 
+
+test('guild metadata loads from Gateway first and uses REST only for missing guilds', async ({ page }) => {
+  const restGuildPaths = [];
+  await page.addInitScript(() => {
+    class MockGateway {
+      constructor() {
+        this.readyState = 1;
+        setTimeout(() => this.onmessage?.({data: JSON.stringify({op:10,d:{heartbeat_interval:45000}})}), 0);
+      }
+      send(raw) {
+        const packet = JSON.parse(raw);
+        if (packet.op !== 2) return;
+        setTimeout(() => this.onmessage?.({data: JSON.stringify({
+          op: 0,
+          t: 'READY',
+          d: {guilds: [{
+            id: '111111111111111111',
+            name: 'Gateway Server',
+            icon: null,
+            emojis: [{id:'333333333333333333',name:'gateway_wave',animated:false}],
+            channels: [{id:'444444444444444444',name:'gateway-channel'}],
+            stickers: []
+          }]}
+        })}), 0);
+      }
+      close() {
+        this.readyState = 3;
+        this.onclose?.({code:1000});
+      }
+    }
+    window.WebSocket = MockGateway;
+  });
+  await page.route('https://discord.com/api/v10/users/@me', async route => {
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({id:'99',username:'GatewayBot',bot:true})});
+  });
+  await page.route('https://discord.com/api/v10/users/@me/guilds', async route => {
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([
+      {id:'111111111111111111',name:'Gateway Server',icon:null},
+      {id:'222222222222222222',name:'REST Fallback Server',icon:null}
+    ])});
+  });
+  await page.route('https://discord.com/api/v10/guilds/**', async route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v10','');
+    restGuildPaths.push(path);
+    if (path === '/guilds/222222222222222222/channels') {
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'555555555555555555',name:'fallback-channel'}])});
+    }
+    if (path === '/guilds/222222222222222222/emojis') {
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'666666666666666666',name:'rest_wave',animated:false}])});
+    }
+    if (path === '/guilds/222222222222222222/stickers') {
+      return route.fulfill({status:200,contentType:'application/json',body:'[]'});
+    }
+    return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({message:'Unexpected REST request'})});
+  });
+
+  await page.reload();
+  await page.locator('#setbtn').click();
+  await page.locator('#tokbtn').click();
+  await page.locator('#toktype').selectOption('bot');
+  await page.locator('#tok').fill('test-bot-token');
+  await page.locator('#tokgo').click();
+  await expect(page.locator('#srvlist .srow')).toHaveCount(2);
+  await page.locator('#srvlist .srow input').check({force:true});
+  await page.locator('#srvlist .srow input').nth(1).check({force:true});
+  await page.locator('#tokload').click();
+
+  await expect(page.locator('#tokstat')).toContainText('Loaded 2 emoji');
+  await expect(page.locator('#tokstat')).toContainText('from 2 of 2 selected servers');
+  await expect(page.locator('#tokstat')).toContainText('REST fallback was needed for 1 server');
+  expect(restGuildPaths).toEqual([
+    '/guilds/222222222222222222/channels',
+    '/guilds/222222222222222222/emojis',
+    '/guilds/222222222222222222/stickers'
+  ]);
+});
+
 test('remembered bot token is validated and reconnects on page reload', async ({ page }) => {
   const requests = [];
   await page.route('https://discord.com/api/v10/users/@me', async route => {

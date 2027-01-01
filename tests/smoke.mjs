@@ -58,17 +58,19 @@ assert.equal(valid('https://discord.com:8443/api/webhooks/123456/token'), false)
 assert.equal(valid('https://attacker@discord.com/api/webhooks/123456/token'), false);
 
 
-const errorFormatterMatch = /const errMsg=e=>\\{[\\s\\S]*?\\n\\};/.exec(html);
-assert.ok(errorFormatterMatch, 'general Discord error formatter must exist');
+const errorFormatterStart = html.indexOf('const errMsg=e=>{');
+const errorFormatterEnd = html.indexOf('\\n};', errorFormatterStart);
+assert.ok(errorFormatterStart >= 0 && errorFormatterEnd > errorFormatterStart, 'general Discord error formatter must exist');
+const errorFormatterSource = html.slice(errorFormatterStart, errorFormatterEnd + 3);
 const errorContext = {};
-vm.runInNewContext(errorFormatterMatch[0] + ';globalThis.errMsg=errMsg;', errorContext);
+vm.runInNewContext(errorFormatterSource + ';globalThis.errMsg=errMsg;', errorContext);
 assert.match(errorContext.errMsg({ net: true }), /normal browser tab/);
 assert.match(errorContext.errMsg({ net: true }), /Developer Tools/);
 assert.match(errorContext.errMsg({ timeout: true }), /timed out/);
 assert.match(errorContext.errMsg({ status: 401 }), /rejected the token/);
 assert.match(errorContext.errMsg({ status: 403 }), /permissions and channel access/);
 assert.equal(errorContext.errMsg({}), 'An unexpected error occurred while contacting Discord. Check Developer Tools → Console for details.');
-assert.match(html, /console\\.warn\\('\\[Discord API\\] Request failed before a response was received\\.'/);
+assert.ok(html.includes("console.warn('[Discord API] Request failed before a response was received.'"), 'network failures must log safe diagnostics without credentials');
 
 console.log('Smoke tests passed: inline JS syntax, token modes, request diagnostics, bounded requests, and backup URL validation.');
 

@@ -137,6 +137,7 @@
     });
     if(!keepPosition||near)scrollBottom();
     else messages.scrollTop=oldTop+(messages.scrollHeight-oldHeight);
+    lastScrollTop=messages.scrollTop;
   }
   function mergeMessage(m){
     if(!m||!m.id||m.channel_id!==activeChannel)return;
@@ -174,7 +175,6 @@
       say(list.length?'Loaded '+list.length+' recent messages. Live updates are enabled when Gateway is connected.':'No messages returned. Check the bot has View Channel and Read Message History permissions.');
       if(activeGuild)enrichMembers(list,activeGuild,version);
     }catch(e){if(version===generation)say(errMsg(e))}
-    finally{}
   }
   async function loadOlder(){
     if(loading||!beforeId||!activeChannel||!botReady())return;
@@ -201,7 +201,7 @@
       const list=await api('/channels/'+activeChannel+'/messages?limit=50',auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{const old=records.get(m.id)||{},next=Object.assign({},m,old);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
       say('Up to date. Scroll up for older messages.');
@@ -253,6 +253,7 @@
     const d=e.detail||{};connection.textContent=d.text||'';
     button.classList.toggle('live-connected',!!d.connected);
     button.classList.toggle('live-disconnected',!d.connected);
+    button.title=d.connected?'Live chat connected':'Live chat disconnected';
   });
   button.classList.add('live-disconnected');
   $('tokforget').addEventListener('click',()=>{records.clear();deletedIds.clear();messages.replaceChildren();hasLoadedHistory=false;button.classList.remove('live-connected');button.classList.add('live-disconnected');say('Bot token forgotten. Connect a bot token to reopen chat.')});

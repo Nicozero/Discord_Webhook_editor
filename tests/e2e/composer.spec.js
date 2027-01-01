@@ -368,3 +368,40 @@ test('a bot token rejected after login clears the remembered token and active se
   expect(await page.evaluate(() => localStorage.getItem('whsender_bot_token_remembered'))).toBeNull();
   await expect(page.locator('#upsub')).toContainText('Webhook mode');
 });
+
+test('General log captures raw HTTP error diagnostics without logging authorization', async ({ page }) => {
+  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+    await route.fulfill({
+      status: 403,
+      contentType: 'text/html; charset=utf-8',
+      headers: {'cf-ray':'abc123-test','server':'cloudflare'},
+      body: '<html><title>Access denied</title><body>Request blocked by edge policy</body></html>'
+    });
+  });
+  await page.evaluate(async () => {
+    try { await api('/channels/123456789012345678/messages?limit=50','Bot test-secret-token',{operation:'Load recent channel history'}); } catch(e) {}
+  });
+  await page.locator('#logbtn').click();
+  const entry=page.locator('.activity-item').first();
+  await expect(entry).toContainText('Load recent channel history failed');
+  await entry.locator('summary').click();
+  const details=entry.locator('pre');
+  await expect(details).toContainText('"httpStatus":403');
+  await expect(details).toContainText('"responseKind":"html"');
+  await expect(details).toContainText('"cfRay":"abc123-test"');
+  await expect(details).toContainText('Request blocked by edge policy');
+  await expect(details).not.toContainText('test-secret-token');
+});
+
+test('empty channel history does not blame Message Content intent', async ({ page }) => {
+  await page.route('https://discord.com/api/v10/channels/123456789012345678/messages?limit=50', async route => {
+    await route.fulfill({status:200,contentType:'application/json',body:'[]'});
+  });
+  await page.evaluate(() => { auth='Bot test-token'; rawTok='test-token'; });
+  await page.locator('#tokbtn').click();
+  await page.getByRole('button',{name:'Open chat history'}).click();
+  await page.locator('#proto-chat input').fill('123456789012345678');
+  await page.getByRole('button',{name:'Load recent messages'}).click();
+  await expect(page.locator('#proto-chat .proto-status').first()).toContainText('Read Message History');
+  await expect(page.locator('#proto-chat .proto-status').first()).not.toContainText('Message Content intent');
+});

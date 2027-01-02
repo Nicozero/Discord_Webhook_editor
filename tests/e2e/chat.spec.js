@@ -215,7 +215,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   const bottomPullCount = historyRequests;
   await page.locator('#chatMessages').evaluate(el => {
     const touch = (type, y) => { const point = new Touch({ identifier: 4, target: el, clientX: 20, clientY: y }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] })); };
-    el.scrollTop = el.scrollHeight; touch('touchstart', 190); touch('touchmove', 100);
+    el.scrollTop = el.scrollHeight; touch('touchstart', 190); touch('touchmove', 160); touch('touchmove', 130); touch('touchmove', 100);
   });
   await expect(page.locator('#chatPullRefreshBottom')).toHaveCSS('height', '72px');
   await page.locator('#chatMessages').evaluate(el => { const point = new Touch({ identifier: 4, target: el, clientX: 20, clientY: 100 }); el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [point] })); });

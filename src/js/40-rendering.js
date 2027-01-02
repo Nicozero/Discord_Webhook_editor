@@ -132,14 +132,21 @@ const fileUrl=f=>{let u=urlCache.get(f);if(!u){u=URL.createObjectURL(f);urlCache
 const durLabel=h=>h<24?h+(h===1?' hour':' hours'):(h/24)+(h===24?' day':' days');
 const emojiCodeOf=em=>'<'+(em.animated?'a':'')+':'+em.name+':'+em.id+'>';
 function buildPoll(p){
-  const box=el('div',{class:'poll'}),q=el('div',{class:'pq'});renderText(q,p.question.text);box.append(q);
+  const box=el('div',{class:'poll'}),q=el('div',{class:'pq'});renderText(q,p.question&&p.question.text||'Poll');box.append(q);
+  const counts=Array.isArray(p.results&&p.results.answer_counts)?p.results.answer_counts:[],byId=new Map(counts.map(x=>[Number(x.id),Number(x.count)||0]));
+  const total=counts.reduce((sum,x)=>sum+(Number(x.count)||0),0),finalized=!!(p.results&&p.results.is_finalized);
   box.append(el('div',{class:'psub',text:p.allow_multiselect?'Select one or more answers':'Select one answer'}));
-  p.answers.forEach(a=>{
-    const pm=a.poll_media||{},row=el('div',{class:'pans'},el('span',{class:'pdot'+(p.allow_multiselect?' sq':'')}));
-    if(pm.emoji)row.append(pm.emoji.id?emojiImg(pm.emoji.name,pm.emoji.id,!!pm.emoji.animated,emojiCodeOf(pm.emoji),false):el('span',{text:pm.emoji.name}));
-    row.append(el('span',{text:pm.text||''}));box.append(row);
+  (p.answers||[]).forEach(a=>{
+    const pm=a.poll_media||{},count=byId.get(Number(a.answer_id))||0,percent=total?Math.round(count/total*100):0;
+    const row=el('div',{class:'pans'+(counts.some(x=>Number(x.id)===Number(a.answer_id)&&x.me_voted)?' voted':'')}),top=el('div',{class:'poll-answer-line'});
+    const dot=el('span',{class:'pdot'+(p.allow_multiselect?' sq':'')});
+    if(pm.emoji)top.append(pm.emoji.id?emojiImg(pm.emoji.name,pm.emoji.id,!!pm.emoji.animated,emojiCodeOf(pm.emoji),false):el('span',{text:pm.emoji.name}));
+    top.append(dot,el('span',{class:'poll-answer-text',text:pm.text||''}),el('span',{class:'poll-answer-count',text:count+' · '+percent+'%'}));
+    const track=el('span',{class:'poll-answer-track'}),fill=el('span',{class:'poll-answer-fill'});fill.style.width=percent+'%';track.append(fill);row.append(top,track);box.append(row);
   });
-  box.append(el('div',{class:'pfoot2',text:'0 votes \u2022 '+durLabel(p.duration||24)+' left'}));
+  const expiry=p.expiry?new Date(p.expiry):null,expired=expiry&&expiry.getTime()<=Date.now();
+  const status=finalized?'Final results':expired?'Poll ended':expiry?'Ends '+expiry.toLocaleString():durLabel(p.duration||24)+' poll';
+  box.append(el('div',{class:'pfoot2',text:total+' '+(total===1?'vote':'votes')+' · '+status}));
   return box;
 }
 function buildButtons(rows){

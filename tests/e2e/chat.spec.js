@@ -160,6 +160,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(history) });
       }
     } else if (path === '/api/v10/users/' + userId) {
+      userLookupRequests++;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: userId, username: 'role-user', global_name: 'Role User', primary_guild: { identity_guild_id: guildId, identity_enabled: true, tag: 'DISC', badge: 'test-badge' } }) });
     } else if (path === '/api/v10/guilds/' + guildId) {
       await route.fulfill({
@@ -242,6 +243,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#chatMessages .chat-message .nm').first()).toHaveText('Role Nick');
   await expect(historical.locator('.body .mention').nth(0)).toHaveText('@Role Nick');
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
+  await expect.poll(() => userLookupRequests).toBeGreaterThan(0);
   await expect(page.locator('#chatMessages .server-tag').first()).toHaveText('DISC');
   await expect(page.locator('#chatMessages .server-tag-badge').first()).toHaveAttribute('src', 'https://cdn.discordapp.com/guild-tag-badges/' + guildId + '/test-badge.png?size=32');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);

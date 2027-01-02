@@ -153,6 +153,9 @@
   <label>CHAT</label>
   <label class="tgl"><input type="checkbox" id="chatLiveAutoConnect"> Connect Gateway automatically when opening chat</label>
   <div class="hint">Off by default. Chat history still loads over REST. Turn Live on with the LIVE control when you want real-time updates.</div>
+  <label for="chatQuickReplyDefault">DEFAULT QUICK REPLY SENDER</label>
+  <select id="chatQuickReplyDefault"><option value="bot">Bot — native Discord reply</option><option value="webhook">Webhook — quoted message</option></select>
+  <div class="hint">Used by swipe-to-reply on mobile and the R shortcut on focused messages. You can still choose either sender from the message menu.</div>
   <label>BOT CHANNELS</label>
   <div class="hint">Browse channels the bot can view, check webhook availability, create a bot webhook where it has Manage Webhooks, or hide channels from this list.</div>
   <button class="ghost" id="botChannelsLoad" type="button">Load bot channels</button>

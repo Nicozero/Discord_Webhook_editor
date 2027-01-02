@@ -300,6 +300,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
     touch('touchstart', 100);
     touch('touchmove', 150);
     const indicator = document.querySelector('#chatPullRefresh');
+    if (!indicator?.querySelector('.chat-pull-refresh-pill') || !indicator.querySelector('.chat-pull-refresh-icon')) throw new Error('pull indicator pill and arrow were not rendered');
     if (Math.abs(parseFloat(indicator?.style.height || '0') - 36) > 0.1) throw new Error('pull buffer did not apply the expected resistance');
     touch('touchmove', 190);
     if (Math.abs(parseFloat(indicator?.style.height || '0') - 64.8) > 0.1 || !indicator.classList.contains('ready')) throw new Error('pull threshold did not enter the ready state with resistance');

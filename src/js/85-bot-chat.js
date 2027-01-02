@@ -332,7 +332,7 @@
   });
   const PULL_REFRESH_THRESHOLD=72;
   const pullIndicators={top:pullIndicator,bottom:$('chatPullRefreshBottom')};
-  let pullEdge='top';
+  let pullEdge='auto';
   const paintPull=()=>{
     Object.entries(pullIndicators).forEach(([edge,indicator])=>{
       if(!indicator)return;
@@ -347,17 +347,18 @@
   const atBottom=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<=2;
   messages.addEventListener('touchstart',e=>{
     if(refreshingLatest||!e.touches||!e.touches[0])return;
-    if(atBottom()){pullEdge='bottom';}
-    else if(atTop()){pullEdge='top';}
-    else return;
+    const top=atTop(),bottom=atBottom();
+    if(!top&&!bottom)return;
+    pullEdge=top&&bottom?'auto':top?'top':'bottom';
     pullStartY=e.touches[0].clientY;pullDistance=0;pullActive=true;paintPull();
   },{passive:true});
   messages.addEventListener('touchmove',e=>{
     if(!pullActive||!e.touches||!e.touches[0])return;
+    const delta=e.touches[0].clientY-pullStartY;
+    if(pullEdge==='auto'&&delta!==0)pullEdge=delta>0?'top':'bottom';
     if((pullEdge==='top'&&!atTop())||(pullEdge==='bottom'&&!atBottom())){
       pullActive=false;pullDistance=0;paintPull();return;
     }
-    const delta=e.touches[0].clientY-pullStartY;
     pullDistance=Math.max(0,pullEdge==='top'?delta:-delta);
     if(pullDistance>0)e.preventDefault();
     paintPull();

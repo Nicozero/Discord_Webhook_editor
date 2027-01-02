@@ -277,10 +277,10 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
   await expect(historical.locator('.body .mention').nth(2)).toHaveText(/ago|yesterday/);
   await expect.poll(() => userLookupRequests).toBeGreaterThan(0);
-  await page.evaluate(userId => window.__emitGateway('PRESENCE_UPDATE', { user: { id: userId }, activities: [{ name: 'Minecraft', type: 0 }] }), userId);
-  await expect(historical.locator('.body .mention').first()).toHaveAttribute('title', 'Playing Minecraft');
   await expect(page.locator('#chatMessages .server-tag').first()).toHaveText('DISC');
   await expect(page.locator('#chatMessages .server-tag-badge').first()).toHaveAttribute('src', 'https://cdn.discordapp.com/guild-tag-badges/' + guildId + '/test-badge.png?size=32');
+  await page.evaluate(userId => window.__emitGateway('PRESENCE_UPDATE', { user: { id: userId }, activities: [{ name: 'Minecraft', type: 0 }] }), userId);
+  await expect(historical.locator('.body .mention').first()).toHaveAttribute('title', 'Playing Minecraft');
   await expect(page.locator('#chatMessages .edited')).toHaveCount(1);
   await expect(page.locator('#chatMessages .chat-message').first().locator('.nm')).toHaveCSS('color', 'rgb(255, 0, 0)');
 

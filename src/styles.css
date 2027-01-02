@@ -628,3 +628,12 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 /* Bot channel manager */
 #botChannelsList{display:flex;flex-direction:column;gap:10px;margin-top:10px;max-height:38vh;overflow:auto}.bot-channel-group{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:9px}.bot-channel-guild{font-size:13px;color:var(--head)}.bot-channel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line)}.bot-channel-info{display:flex;flex:1;min-width:110px;flex-direction:column;gap:2px}.bot-channel-info b{font-size:13px}.bot-channel-info small{font-size:11px;color:var(--muted)}.bot-webhook-state{font-size:11px;color:var(--muted)}.bot-webhook-state.available{color:#3ba55c}.bot-channel-actions{display:flex;gap:5px}.bot-channel-actions button,.bot-channel-row>button{padding:5px 8px;font-size:11px}
+
+
+/* Native reply composer state */
+.chat-reply-bar{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 12px;margin:0 0 6px;border-left:3px solid var(--blurple);border-radius:6px;background:var(--side);font-size:12px;color:var(--muted)}
+.chat-reply-bar[hidden]{display:none}
+#chatReplyLabel{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+#chatReplyStatus{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatReplyCancel{flex:none;width:28px;height:28px;border-radius:6px;background:transparent;color:var(--muted);font-size:20px;line-height:1}
+#chatReplyCancel:hover{background:var(--hover);color:var(--text)}

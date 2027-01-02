@@ -359,7 +359,7 @@
   const pullIndicators={top:pullIndicator,bottom:$('chatPullRefreshBottom')};
   let pullEdge='auto';
   const paintPull=()=>{
-    const resisted=Math.min(56,pullDistance*.72);
+    const resisted=Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72);
     messages.classList.toggle('pull-dragging',pullActive);
     messages.style.transform=pullActive?(pullEdge==='top'?'translate3d(0,'+resisted+'px,0)':'translate3d(0,-'+resisted+'px,0)'):pullRefreshing?(pullEdge==='top'?'translate3d(0,48px,0)':'translate3d(0,-48px,0)'):'';
     Object.entries(pullIndicators).forEach(([edge,indicator])=>{

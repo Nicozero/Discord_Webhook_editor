@@ -127,7 +127,7 @@ function loadEdit(rec,target,thread){
   btnOn=!!bs.length;btnState=btnOn?bs:[newBtn()];
   msg.append(fragFromText(rec.content||''));stateToForm();renderEmbTabs();renderBtnRows();
   editing={rec,target,thread};$('editbar').hidden=false;
-  if(embedOn)showPanel('emb');else showPanel('btn');
+  if(embedOn)showPanel('emb');else if(btnOn)showPanel('btn');else hidePanels();
 }
 async function saveEdit(m){
   const {rec,target,thread}=editing,c=$('count'),say=t=>{c.hidden=false;c.textContent=t};

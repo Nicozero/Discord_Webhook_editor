@@ -125,6 +125,8 @@
             const d=packet.d||{};emit('whsender:guild-member',{guild_id:d.guild_id,member:d});
           }else if(packet.t==='GUILD_MEMBER_REMOVE'){
             emit('whsender:guild-member-remove',packet.d||{});
+          }else if(packet.t==='PRESENCE_UPDATE'){
+            emit('whsender:presence-update',packet.d||{});
           }
           break;
         }

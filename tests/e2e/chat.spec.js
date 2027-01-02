@@ -229,8 +229,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#botChannelsList')).toContainText('Manage Webhooks available · 0 existing');
   await page.locator('#botChannelsList').getByText('Create bot webhook').click();
   await expect(page.locator('#botChannelsStatus')).toContainText('Created a bot webhook');
-  await expect(page.locator('#upsub')).toContainText('via Test Webhook');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('whsender2') || '{}').webhooks?.some(w => w.whName === 'Webhook Editor'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => { const saved = JSON.parse(localStorage.getItem('whsender2') || '{}'); return saved.webhooks?.some(w => w.whName === 'Webhook Editor') && saved.wh === 0; })).toBe(true);
+  await expect(page.locator('#chanlist .ch')).toHaveCount(2);
   await page.locator('#botChannelsList').getByText('Hide').click();
   await expect(page.locator('#botChannelsList')).toContainText('Hidden channels');
   await page.locator('#botChannelsList').getByText('Unhide').click();

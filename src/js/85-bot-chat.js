@@ -4,7 +4,7 @@
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
-  const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set(),pollRefreshTimers=new Map();
+  const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),presenceByUser=new Map(),deletedIds=new Set(),pollRefreshTimers=new Map();
   const CHAT_CACHE_KEY='whsender_chat_cache_v1',CHAT_CACHE_LIMIT=8,CHAT_MESSAGE_LIMIT=100,CHAT_CACHE_TTL=7*86400000;
   function readChatCache(channel){
     try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}'),entry=all&&all[channel];if(!entry||!Array.isArray(entry.messages)||Date.now()-(Number(entry.updatedAt)||0)>CHAT_CACHE_TTL)return [];return entry.messages.filter(m=>m&&m.id&&m.channel_id===channel)}catch(e){return []}
@@ -105,7 +105,10 @@
     if(type==='user'){
       const member=members.get(activeGuild+':'+id),user=users.get(id)||(member&&member.user);
       const name=(member&&member.nick)||(user&&user.global_name)||(user&&user.username);
-      return name?{text:'@'+name}:{text:'@unknown-user'};
+      const presence=presenceByUser.get(id),activity=(presence&&presence.activities||[]).find(a=>a&&a.name);
+      const avatar=user?avatarUrl({author:user,guild_id:activeGuild},member):'';
+      const title=activity?((activity.type===0?'Playing ':activity.type===2?'Listening to ':activity.type===3?'Watching ':'')+activity.name):'';
+      return name?{text:'@'+name,avatar,title}:{text:'@unknown-user'};
     }
     if(type==='channel')return{text:'#'+(store.ccache[id]||'unknown')};
     return null;
@@ -460,7 +463,9 @@
     if(!mentionPicker)return;
     mentionPicker.replaceChildren();
     mentionItems.forEach((item,index)=>{
-      const option=el('button',{type:'button',class:'mention-option'+(index===mentionIndex?' active':''),role:'option',text:item.label});
+      const option=el('button',{type:'button',class:'mention-option'+(index===mentionIndex?' active':''),role:'option'});
+      if(item.avatar)option.append(el('img',{class:'mention-option-avatar',src:item.avatar,alt:'',loading:'lazy'}));
+      const label=el('span',{text:item.label});if(item.color)label.style.color=item.color;option.append(label);
       option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>insertMention(item));mentionPicker.append(option);
     });
     mentionPicker.hidden=!mentionItems.length;
@@ -506,20 +511,20 @@
       if(member&&member.user&&(!activeGuild||key.startsWith(activeGuild+':'))){
         const user=member.user,name=member.nick||user.global_name||user.username||'';
         if(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member)});
       }
     }
     for(const user of users.values()){
       if(user&&user.id){
         const name=user.global_name||user.username||'';
         if(name&&!peopleById.has(user.id)&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},null)});
       }
     }
     const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
     const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&(!query||r.name.toLocaleLowerCase().includes(query)))
       .sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6)
-      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));
+      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>',color:roleColor(r)}));
     const local=[...peopleById.values(),...roles].slice(0,8);
     mentionItems=local;mentionIndex=0;paintMentionPicker();
     if(activeGuild){
@@ -528,7 +533,7 @@
         if(requestId!==mentionRequestId)return;
         if(Array.isArray(found)){
           found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>'}));
+          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m)}));
           const combined=new Map([...mentionItems,...remote].map(item=>[item.token,item]));
           mentionItems=[...combined.values()].slice(0,8);mentionIndex=0;paintMentionPicker();
         }

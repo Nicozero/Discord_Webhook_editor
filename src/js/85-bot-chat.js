@@ -303,8 +303,9 @@
       if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
       list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
-      beforeId=list.length?list[list.length-1].id:'';
-      canLoadOlder=list.length===50;
+      const oldestCached=[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b))[0];
+      beforeId=oldestCached?oldestCached.id:'';
+      canLoadOlder=list.length===50||records.size>=50;
       hasLoadedHistory=true;
       writeChatCache();
       renderMessages(false);

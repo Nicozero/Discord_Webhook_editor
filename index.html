@@ -846,7 +846,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.e0a6d7b7705667a2">DEV BUILD 2027.01.02.e0a6d7b7705667a2</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.8c6b0f9041256588">DEV BUILD 2027.01.02.8c6b0f9041256588</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3190,7 +3190,7 @@ $('impfile').onchange=async e=>{
       const head=el('div',{class:'hd'}),nm=el('span',{class:'nm',text:name});
       const color=roleColor(role);if(color)nm.style.color=color;
       head.append(nm);
-      if(roleName){const rb=badge(roleName,'role');if(color){rb.style.backgroundColor=color+'22';rb.style.color=color}head.append(rb)}
+      if(roleName){const rb=badge('ROLE · '+roleName,'role');rb.title='Role: '+roleName;if(color){rb.style.backgroundColor=color+'22';rb.style.color=color}head.append(rb)}
       const serverTag=serverTagFor(m);
       if(serverTag){
         const tag=badge(serverTag.tag,'server-tag');tag.title='Server tag';

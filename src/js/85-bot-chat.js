@@ -108,7 +108,7 @@
       const presence=presenceByUser.get(id),activity=(presence&&presence.activities||[]).find(a=>a&&a.name);
       const avatar=user?avatarUrl({author:user,guild_id:activeGuild},member):'';
       const title=activity?((activity.type===0?'Playing ':activity.type===2?'Listening to ':activity.type===3?'Watching ':'')+activity.name):'';
-      return name?{text:'@'+name,avatar,title}:{text:'@unknown-user'};
+      return name?{text:'@'+name,avatar,title,color:memberColor(member)}:{text:'@unknown-user'};
     }
     if(type==='channel')return{text:'#'+(store.ccache[id]||'unknown')};
     return null;
@@ -128,6 +128,12 @@
     if(!role)return '';
     const c=Number((role.colors&&role.colors.primary_color)||role.color||0);
     return c>0?'#'+c.toString(16).padStart(6,'0'):'';
+  }
+  function memberColor(member,guildId=activeGuild){
+    if(!member||!Array.isArray(member.roles))return '';
+    const roles=rolesByGuild.get(guildId);if(!roles)return '';
+    const ranked=member.roles.map(id=>roles.get(id)).filter(Boolean).sort((a,b)=>(b.position||0)-(a.position||0));
+    return roleColor(ranked.find(role=>roleColor(role))||null);
   }
   function appendAttachment(col,a){
     const url=a.url||a.proxy_url||'',name=a.filename||'Attachment';
@@ -584,14 +590,14 @@
       if(member&&member.user&&(!activeGuild||key.startsWith(activeGuild+':'))){
         const user=member.user,name=member.nick||user.global_name||user.username||'';
         if(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member)});
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
       }
     }
     for(const user of users.values()){
       if(user&&user.id){
-        const name=user.global_name||user.username||'';
+        const member=members.get(activeGuild+':'+user.id),name=user.global_name||user.username||'';
         if(name&&!peopleById.has(user.id)&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},null)});
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
       }
     }
     const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
@@ -606,7 +612,7 @@
         if(requestId!==mentionRequestId)return;
         if(Array.isArray(found)){
           found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m)}));
+          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m),color:memberColor(m)}));
           const combined=new Map([...mentionItems,...remote].map(item=>[item.token,item]));
           mentionItems=[...combined.values()].slice(0,8);mentionIndex=0;paintMentionPicker();
         }

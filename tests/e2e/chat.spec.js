@@ -31,7 +31,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       edited_timestamp: null,
       attachments: [],
       embeds: [],
-      components: []
+      components: [],
+      poll: { question: { text: 'Which option?' }, answers: [{ answer_id: 1, poll_media: { text: 'Option A' } }, { answer_id: 2, poll_media: { text: 'Option B' } }], expiry: '2027-01-03T10:00:00.000Z', duration: 24, results: { is_finalized: false, answer_counts: [{ id: 1, count: 7, me_voted: true }, { id: 2, count: 3, me_voted: false }] } }
     }
   ];
   history.push({
@@ -149,6 +150,12 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: guildId, name: 'Test Guild', icon: null }]) });
     } else if (path === '/api/v10/gateway/bot') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'wss://gateway.discord.gg' }) });
+    } else if (path === '/api/v10/guilds/' + guildId + '/channels') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: channelId, guild_id: guildId, name: 'test-channel', type: 0, position: 0 }]) });
+    } else if (path === '/api/v10/guilds/' + guildId + '/webhooks') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    } else if (path === '/api/v10/channels/' + channelId + '/webhooks' && route.request().method() === 'POST') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '723456789012345681', token: 'created-webhook-token', name: 'Webhook Editor', channel_id: channelId }) });
     } else if (path === '/api/v10/channels/' + channelId) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: channelId, guild_id: guildId, name: 'test-channel' }) });
     } else if (path === '/api/v10/channels/' + channelId + '/messages') {
@@ -206,10 +213,22 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await page.locator('#mToken [data-close]').click();
 
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
+  await expect(page.locator('#chatMessages .poll')).toContainText('10 votes');
+  await expect(page.locator('#chatMessages .poll-answer-count').first()).toHaveText('7 · 70%');
+  await expect.poll(() => page.evaluate(() => { const cache = JSON.parse(localStorage.getItem('whsender_chat_cache_v1') || '{}'); return Object.values(cache).reduce((n, entry) => n + (entry.messages || []).length, 0); })).toBeGreaterThan(0);
   await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
+  await page.locator('#setbtn').click();
+  await expect(page.locator('#chatLiveAutoConnect')).not.toBeChecked();
+  await page.locator('#botChannelsLoad').click();
+  await expect(page.locator('#botChannelsList')).toContainText('# test-channel');
+  await expect(page.locator('#botChannelsList')).toContainText('Webhook available · none found');
+  await page.locator('#botChannelsList').getByText('Create bot webhook').click();
+  await expect(page.locator('#botChannelsStatus')).toContainText('Created a bot webhook');
+  await expect(page.locator('#whlist')).toContainText('Webhook Editor');
+  await page.locator('#mSettings [data-close]').click();
   const connectedRequestCount = historyRequests;
   await page.locator('#chatMessages').evaluate(el => {
     const touch = (type, y) => { const point = new Touch({ identifier: 3, target: el, clientX: 20, clientY: y }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] })); };

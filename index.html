@@ -894,7 +894,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.5fc7d4ffb6a7150c">DEV BUILD 2027.01.02.5fc7d4ffb6a7150c</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.2a1b3b1e58ee3544">DEV BUILD 2027.01.02.2a1b3b1e58ee3544</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3246,7 +3246,7 @@ $('impfile').onchange=async e=>{
   function beginReply(message){
     if(!botReady()||!activeChannel)return;
     const author=message.author||{},member=memberFor(message);
-    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\\s+/g,' ').slice(0,120)};
+    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\s+/g,' ').slice(0,120)};
     const bar=$('chatReplyBar'),label=$('chatReplyLabel');
     if(bar&&label){label.textContent='Replying to '+replyTarget.author+' · '+replyTarget.preview;bar.hidden=false}
     const sendButton=$('send');if(sendButton)sendButton.onclick=sendReply;
@@ -3293,7 +3293,7 @@ $('impfile').onchange=async e=>{
   }
   function attachReplyAction(row,m){
     if(m.deleted)return;
-    const webhook=selected(),url=webhook&&webhook.url||'',match=/\\/webhooks\\/(\\d+)\\/([^/?#]+)/.exec(url);
+    const webhook=selected(),url=webhook&&webhook.url||'',match=/webhooks\/(\d+)\//.exec(url);
     const canManage=!!(m.webhook_id&&match&&match[1]===m.webhook_id&&typeof openSheet==='function');
     const actions={reply:()=>beginReply(m),copy:()=>m.content||''};
     if(canManage){row._replyActions=actions;return}

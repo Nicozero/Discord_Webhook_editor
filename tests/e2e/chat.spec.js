@@ -226,7 +226,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#chatLiveAutoConnect')).not.toBeChecked();
   await page.locator('#botChannelsLoad').click();
   await expect(page.locator('#botChannelsList')).toContainText('# test-channel');
-  await expect(page.locator('#botChannelsList')).toContainText('Webhook available · none found');
+  await expect(page.locator('#botChannelsList')).toContainText('Manage Webhooks available · 0 existing');
   await page.locator('#botChannelsList').getByText('Create bot webhook').click();
   await expect(page.locator('#botChannelsStatus')).toContainText('Created a bot webhook');
   await expect(page.locator('#upsub')).toContainText('via Webhook Editor');

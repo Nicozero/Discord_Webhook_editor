@@ -345,10 +345,12 @@
       if(!indicator)return;
       const active=pullActive&&pullEdge===edge;
       const visible=pullRefreshing&&pullEdge===edge;
-      indicator.style.height=(visible?44:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
-      indicator.textContent=pullRefreshing?'Refreshing…':pullDistance>=PULL_REFRESH_THRESHOLD?'Release to refresh':edge==='bottom'?'Pull up to refresh':'Pull down to refresh';
+      indicator.style.height=(visible?48:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
+      const label=indicator.querySelector('.chat-pull-refresh-label');
+      if(label)label.textContent=pullRefreshing?'Loading new messages…':active&&pullDistance>=PULL_REFRESH_THRESHOLD?'Release to load new messages':edge==='bottom'?'Pull up for new messages':'Pull down for new messages';
       indicator.classList.toggle('ready',active&&pullDistance>=PULL_REFRESH_THRESHOLD);
       indicator.classList.toggle('refreshing',pullRefreshing&&pullEdge===edge);
+      indicator.setAttribute('aria-busy',String(pullRefreshing&&pullEdge===edge));
     });
   };
   const atTop=()=>messages.scrollTop<=1;

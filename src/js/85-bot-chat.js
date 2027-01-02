@@ -13,9 +13,11 @@
     if(!activeChannel||!records.size)return;
     try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}');all[activeChannel]={updatedAt:Date.now(),messages:[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b)).slice(-CHAT_MESSAGE_LIMIT)};Object.keys(all).sort((a,b)=>(Number(all[b].updatedAt)||0)-(Number(all[a].updatedAt)||0)).slice(CHAT_CACHE_LIMIT).forEach(key=>delete all[key]);let value=JSON.stringify(all);while(value.length>1800000&&all[activeChannel].messages.length>20){all[activeChannel].messages=all[activeChannel].messages.slice(-Math.max(20,Math.floor(all[activeChannel].messages.length*.75)));value=JSON.stringify(all)}localStorage.setItem(CHAT_CACHE_KEY,value)}catch(e){if(typeof addActivity==='function')addActivity('Chat cache could not be saved','Browser storage is unavailable or full.','pending',{operation:'Persist chat history',channelId:activeChannel,causeName:e&&e.name||'Error',causeMessage:String(e&&e.message||'').slice(0,300)})}
   }
-  function restoreChatCache(channel){const cached=readChatCache(channel);records.clear();deletedIds.clear();cached.forEach(m=>{cacheAuthor(m.author);records.set(m.id,m)});beforeId=cached.length?cached[0].id:'';canLoadOlder=cached.length>=50;hasLoadedHistory=!!cached.length;if(cached.length)renderMessages(false);return cached.length}
+  function restoreChatCache(channel){const cached=readChatCache(channel);records.clear();deletedIds.clear();cached.forEach(m=>{cacheAuthor(m);records.set(m.id,m)});beforeId=cached.length?cached[0].id:'';canLoadOlder=cached.length>=50;hasLoadedHistory=!!cached.length;if(cached.length)renderMessages(false);return cached.length}
 
-  function cacheAuthor(author){
+  function cacheAuthor(message){
+    if(!message||message.webhook_id)return;
+    const author=message.author;
     if(!author||!author.id)return;
     const cached=users.get(author.id);
     const value=cached&&cached.primary_guild&&author.primary_guild===undefined?Object.assign({},author,{primary_guild:cached.primary_guild}):author;
@@ -283,7 +285,7 @@
   function mergeMessage(m){
     if(!m||!m.id||m.channel_id!==activeChannel)return;
     const old=records.get(m.id)||{};
-    cacheAuthor(m.author);
+    cacheAuthor(m);
     const next=Object.assign({},old,m);
     if(old.deleted||deletedIds.has(m.id))next.deleted=true;
     records.set(m.id,next);
@@ -314,7 +316,7 @@
       if(version!==generation)return;
       if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       const oldestCached=[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b))[0];
       beforeId=oldestCached?oldestCached.id:'';
       canLoadOlder=list.length===50||records.size>=50;
@@ -333,7 +335,7 @@
       const list=await api('/channels/'+activeChannel+'/messages?limit=50&before='+encodeURIComponent(oldest),auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       if(list.length)beforeId=list[list.length-1].id;
       canLoadOlder=list.length===50;
       writeChatCache();
@@ -351,7 +353,7 @@
       const list=await api('/channels/'+activeChannel+'/messages?limit=50',auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       writeChatCache();
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
@@ -560,8 +562,12 @@
   function insertMention(item){
     if(!mentionRange||!composer)return;
     const range=mentionRange.cloneRange();range.deleteContents();
-    const node=document.createTextNode(item.token+' ');range.insertNode(node);range.setStartAfter(node);range.collapse(true);
-    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);composer.focus();closeMentionPicker();
+    const chip=el('span',{class:'mention composer-mention',text:item.display||item.label.replace(/ · (Member|Role)$/,'')});
+    chip.dataset.mentionToken=item.token;chip.contentEditable='false';
+    if(item.color)chip.style.color=item.color;
+    if(item.avatar)chip.prepend(el('img',{class:'mention-avatar',src:item.avatar,alt:'',loading:'lazy'}));
+    const trailing=document.createTextNode(' '),fragment=document.createDocumentFragment();fragment.append(chip,trailing);range.insertNode(fragment);range.setStartAfter(trailing);range.collapse(true);
+    const selection=window.getSelection();composer.focus({preventScroll:true});selection.removeAllRanges();selection.addRange(range);closeMentionPicker();
     if(typeof updatePreview==='function')updatePreview();
   }
   function scheduleMentionSuggestions(){
@@ -597,20 +603,20 @@
       if(member&&member.user&&(!activeGuild||key.startsWith(activeGuild+':'))){
         const user=member.user,name=member.nick||user.global_name||user.username||'';
         if(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
+          peopleById.set(user.id,{label:'@'+name+' · Member',display:'@'+name,token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
       }
     }
     for(const user of users.values()){
       if(user&&user.id){
         const member=members.get(activeGuild+':'+user.id),name=user.global_name||user.username||'';
         if(name&&!peopleById.has(user.id)&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
+          peopleById.set(user.id,{label:'@'+name+' · Member',display:'@'+name,token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
       }
     }
     const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
     const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&(!query||r.name.toLocaleLowerCase().includes(query)))
       .sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6)
-      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>',color:roleColor(r)}));
+      .map(r=>({label:'@'+r.name+' · Role',display:'@'+r.name,token:'<@&'+r.id+'>',color:roleColor(r)}));
     const local=[...peopleById.values(),...roles].slice(0,8);
     mentionItems=local;mentionIndex=0;paintMentionPicker();
     if(activeGuild){
@@ -619,7 +625,7 @@
         if(requestId!==mentionRequestId)return;
         if(Array.isArray(found)){
           found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m),color:memberColor(m)}));
+          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',display:'@'+(m.nick||m.user.global_name||m.user.username),token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m),color:memberColor(m)}));
           const combined=new Map([...mentionItems,...remote].map(item=>[item.token,item]));
           mentionItems=[...combined.values()].slice(0,8);mentionIndex=0;paintMentionPicker();
         }

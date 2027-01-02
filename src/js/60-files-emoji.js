@@ -57,6 +57,7 @@ function serializeNode(root){
   let out='';
   const walk=n=>n.childNodes.forEach(c=>{
     if(c.nodeType===3)out+=c.nodeValue;
+    else if(c.nodeType===1&&c.hasAttribute('data-mention-token'))out+=c.dataset.mentionToken;
     else if(c.nodeName==='IMG')out+=c.dataset.code||c.alt||'';
     else if(c.nodeName==='BR')out+='\n';
     else{if(/^(DIV|P|BLOCKQUOTE|PRE)$/.test(c.nodeName)&&out&&!out.endsWith('\n'))out+='\n';walk(c)}
@@ -79,19 +80,33 @@ document.addEventListener('cut',e=>copyOut(e,true));
 const msg=$('message');
 function grow(){}
 function fragFromText(t){
-  const f=document.createDocumentFragment(),re=/<(a?):(\w+):(\d+)>/g;let last=0,m;
+  const f=document.createDocumentFragment(),re=/<(a?):(\w+):(\d+)>|<@!?([0-9]+)>|<@&([0-9]+)>|<#([0-9]+)>/g;let last=0,m;
   while((m=re.exec(t))){if(m.index>last)f.append(t.slice(last,m.index));
-    const id=m[3],name=m[2],animated=!!m[1],code=m[0];
-    const img=el('img',{class:'emoji',src:emojiSrc(id,animated,32),alt:':'+name+':',title:':'+name+':','data-code':code,draggable:'false'});
-    img.dataset.emojiId=id;img.dataset.animated=animated?'1':'0';img.dataset.emojiSize='32';
-    img.onerror=()=>{if(animated&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(id,32)}else img.replaceWith(document.createTextNode(':'+name+':'))};
-    f.append(img);last=re.lastIndex}
+    if(m[3]){
+      const id=m[3],name=m[2],animated=!!m[1],code=m[0];
+      const img=el('img',{class:'emoji',src:emojiSrc(id,animated,32),alt:':'+name+':',title:':'+name+':','data-code':code,draggable:'false'});
+      img.dataset.emojiId=id;img.dataset.animated=animated?'1':'0';img.dataset.emojiSize='32';
+      img.onerror=()=>{if(animated&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(id,32)}else img.replaceWith(document.createTextNode(':'+name+':'))};
+      f.append(img);
+    }else{
+      const type=m[4]?'user':m[5]?'role':'channel',id=m[4]||m[5]||m[6];
+      const resolved=typeof getChatMentionDisplay==='function'?getChatMentionDisplay(type,id):null;
+      if(!resolved){f.append(m[0]);last=re.lastIndex;continue}
+      const span=el('span',{class:'mention composer-mention',text:resolved.text||m[0]});
+      span.dataset.mentionToken=m[0];span.contentEditable='false';
+      if(resolved.color)span.style.color=resolved.color;
+      if(resolved.avatar)span.prepend(el('img',{class:'mention-avatar',src:resolved.avatar,alt:'',loading:'lazy'}));
+      if(resolved.title)span.title=resolved.title;
+      f.append(span);
+    }
+    last=re.lastIndex}
   if(last<t.length)f.append(t.slice(last));return f;
 }
 function getText(){
   let out='';
   const walk=n=>n.childNodes.forEach(c=>{
     if(c.nodeType===3)out+=c.nodeValue;
+    else if(c.nodeType===1&&c.hasAttribute('data-mention-token'))out+=c.dataset.mentionToken;
     else if(c.nodeName==='IMG')out+=c.dataset.code||'';
     else if(c.nodeName==='BR')out+='\n';
     else{if((c.nodeName==='DIV'||c.nodeName==='P')&&out&&!out.endsWith('\n'))out+='\n';

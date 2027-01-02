@@ -254,11 +254,17 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect.poll(() => historyRequests).toBe(bottomPullCount + 1);
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);
   await page.locator('#message').click();
+  await page.locator('#message').pressSequentially('@Editable');
+  await expect(page.locator('#mentionPicker')).toBeHidden();
+  await expect(page.locator('#mentionPicker')).not.toContainText('Editable Webhook');
+  await page.locator('#message').fill('');
   await page.locator('#message').pressSequentially('@Role');
   await expect(page.locator('#mentionPicker')).toBeVisible();
   await expect(page.locator('#mentionPicker')).toContainText('@Role Nick · Member');
   await page.locator('#message').press('Enter');
-  await expect(page.locator('#message')).toContainText('<@423456789012345678>');
+  await expect(page.locator('#message')).toHaveText('@Role Nick ');
+  await expect(page.locator('#message [data-mention-token="<@423456789012345678>"]')).toHaveText('@Role Nick');
+  await expect.poll(() => page.evaluate(() => getText())).toBe('<@423456789012345678> ');
   await page.locator('#message').fill('Composer preview remains available in live chat');
   await expect(page.locator('#preview')).toBeVisible();
   await page.locator('#message').fill('');

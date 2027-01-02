@@ -884,7 +884,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.9d6bf746b68a1e02">DEV BUILD 2027.01.02.9d6bf746b68a1e02</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.89c7b3b31e39a2f5">DEV BUILD 2027.01.02.89c7b3b31e39a2f5</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -1580,8 +1580,9 @@ function fmtTs(sec,style){
 const mdWrap=(tag,m,p)=>{const n=el(tag);mdInline(m[1],n);p.append(n)};
 let chatMentionResolver=()=>null;
 function setChatMentionResolver(fn){chatMentionResolver=typeof fn==='function'?fn:()=>null}
+function getChatMentionDisplay(type,id){return chatMentionResolver(type,id)||null}
 function appendResolvedMention(parent,type,id,fallback){
-  const resolved=chatMentionResolver(type,id)||{};
+  const resolved=getChatMentionDisplay(type,id)||{};
   const node=el('span',{class:'mention',text:resolved.text||fallback});
   if(resolved.color)node.style.color=resolved.color;
   if(resolved.avatar)node.prepend(el('img',{class:'mention-avatar',src:resolved.avatar,alt:'',loading:'lazy'}));
@@ -2183,6 +2184,7 @@ function serializeNode(root){
   let out='';
   const walk=n=>n.childNodes.forEach(c=>{
     if(c.nodeType===3)out+=c.nodeValue;
+    else if(c.nodeType===1&&c.hasAttribute('data-mention-token'))out+=c.dataset.mentionToken;
     else if(c.nodeName==='IMG')out+=c.dataset.code||c.alt||'';
     else if(c.nodeName==='BR')out+='\n';
     else{if(/^(DIV|P|BLOCKQUOTE|PRE)$/.test(c.nodeName)&&out&&!out.endsWith('\n'))out+='\n';walk(c)}
@@ -2205,19 +2207,33 @@ document.addEventListener('cut',e=>copyOut(e,true));
 const msg=$('message');
 function grow(){}
 function fragFromText(t){
-  const f=document.createDocumentFragment(),re=/<(a?):(\w+):(\d+)>/g;let last=0,m;
+  const f=document.createDocumentFragment(),re=/<(a?):(\w+):(\d+)>|<@!?([0-9]+)>|<@&([0-9]+)>|<#([0-9]+)>/g;let last=0,m;
   while((m=re.exec(t))){if(m.index>last)f.append(t.slice(last,m.index));
-    const id=m[3],name=m[2],animated=!!m[1],code=m[0];
-    const img=el('img',{class:'emoji',src:emojiSrc(id,animated,32),alt:':'+name+':',title:':'+name+':','data-code':code,draggable:'false'});
-    img.dataset.emojiId=id;img.dataset.animated=animated?'1':'0';img.dataset.emojiSize='32';
-    img.onerror=()=>{if(animated&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(id,32)}else img.replaceWith(document.createTextNode(':'+name+':'))};
-    f.append(img);last=re.lastIndex}
+    if(m[3]){
+      const id=m[3],name=m[2],animated=!!m[1],code=m[0];
+      const img=el('img',{class:'emoji',src:emojiSrc(id,animated,32),alt:':'+name+':',title:':'+name+':','data-code':code,draggable:'false'});
+      img.dataset.emojiId=id;img.dataset.animated=animated?'1':'0';img.dataset.emojiSize='32';
+      img.onerror=()=>{if(animated&&store.anim&&img.dataset.fb!=='1'){img.dataset.fb='1';img.src=emojiStaticSrc(id,32)}else img.replaceWith(document.createTextNode(':'+name+':'))};
+      f.append(img);
+    }else{
+      const type=m[4]?'user':m[5]?'role':'channel',id=m[4]||m[5]||m[6];
+      const resolved=typeof getChatMentionDisplay==='function'?getChatMentionDisplay(type,id):null;
+      if(!resolved){f.append(m[0]);last=re.lastIndex;continue}
+      const span=el('span',{class:'mention composer-mention',text:resolved.text||m[0]});
+      span.dataset.mentionToken=m[0];span.contentEditable='false';
+      if(resolved.color)span.style.color=resolved.color;
+      if(resolved.avatar)span.prepend(el('img',{class:'mention-avatar',src:resolved.avatar,alt:'',loading:'lazy'}));
+      if(resolved.title)span.title=resolved.title;
+      f.append(span);
+    }
+    last=re.lastIndex}
   if(last<t.length)f.append(t.slice(last));return f;
 }
 function getText(){
   let out='';
   const walk=n=>n.childNodes.forEach(c=>{
     if(c.nodeType===3)out+=c.nodeValue;
+    else if(c.nodeType===1&&c.hasAttribute('data-mention-token'))out+=c.dataset.mentionToken;
     else if(c.nodeName==='IMG')out+=c.dataset.code||'';
     else if(c.nodeName==='BR')out+='\n';
     else{if((c.nodeName==='DIV'||c.nodeName==='P')&&out&&!out.endsWith('\n'))out+='\n';
@@ -3058,9 +3074,11 @@ $('impfile').onchange=async e=>{
     if(!activeChannel||!records.size)return;
     try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}');all[activeChannel]={updatedAt:Date.now(),messages:[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b)).slice(-CHAT_MESSAGE_LIMIT)};Object.keys(all).sort((a,b)=>(Number(all[b].updatedAt)||0)-(Number(all[a].updatedAt)||0)).slice(CHAT_CACHE_LIMIT).forEach(key=>delete all[key]);let value=JSON.stringify(all);while(value.length>1800000&&all[activeChannel].messages.length>20){all[activeChannel].messages=all[activeChannel].messages.slice(-Math.max(20,Math.floor(all[activeChannel].messages.length*.75)));value=JSON.stringify(all)}localStorage.setItem(CHAT_CACHE_KEY,value)}catch(e){if(typeof addActivity==='function')addActivity('Chat cache could not be saved','Browser storage is unavailable or full.','pending',{operation:'Persist chat history',channelId:activeChannel,causeName:e&&e.name||'Error',causeMessage:String(e&&e.message||'').slice(0,300)})}
   }
-  function restoreChatCache(channel){const cached=readChatCache(channel);records.clear();deletedIds.clear();cached.forEach(m=>{cacheAuthor(m.author);records.set(m.id,m)});beforeId=cached.length?cached[0].id:'';canLoadOlder=cached.length>=50;hasLoadedHistory=!!cached.length;if(cached.length)renderMessages(false);return cached.length}
+  function restoreChatCache(channel){const cached=readChatCache(channel);records.clear();deletedIds.clear();cached.forEach(m=>{cacheAuthor(m);records.set(m.id,m)});beforeId=cached.length?cached[0].id:'';canLoadOlder=cached.length>=50;hasLoadedHistory=!!cached.length;if(cached.length)renderMessages(false);return cached.length}
 
-  function cacheAuthor(author){
+  function cacheAuthor(message){
+    if(!message||message.webhook_id)return;
+    const author=message.author;
     if(!author||!author.id)return;
     const cached=users.get(author.id);
     const value=cached&&cached.primary_guild&&author.primary_guild===undefined?Object.assign({},author,{primary_guild:cached.primary_guild}):author;
@@ -3328,7 +3346,7 @@ $('impfile').onchange=async e=>{
   function mergeMessage(m){
     if(!m||!m.id||m.channel_id!==activeChannel)return;
     const old=records.get(m.id)||{};
-    cacheAuthor(m.author);
+    cacheAuthor(m);
     const next=Object.assign({},old,m);
     if(old.deleted||deletedIds.has(m.id))next.deleted=true;
     records.set(m.id,next);
@@ -3359,7 +3377,7 @@ $('impfile').onchange=async e=>{
       if(version!==generation)return;
       if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       const oldestCached=[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b))[0];
       beforeId=oldestCached?oldestCached.id:'';
       canLoadOlder=list.length===50||records.size>=50;
@@ -3378,7 +3396,7 @@ $('impfile').onchange=async e=>{
       const list=await api('/channels/'+activeChannel+'/messages?limit=50&before='+encodeURIComponent(oldest),auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       if(list.length)beforeId=list[list.length-1].id;
       canLoadOlder=list.length===50;
       writeChatCache();
@@ -3396,7 +3414,7 @@ $('impfile').onchange=async e=>{
       const list=await api('/channels/'+activeChannel+'/messages?limit=50',auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       writeChatCache();
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
@@ -3605,8 +3623,12 @@ $('impfile').onchange=async e=>{
   function insertMention(item){
     if(!mentionRange||!composer)return;
     const range=mentionRange.cloneRange();range.deleteContents();
-    const node=document.createTextNode(item.token+' ');range.insertNode(node);range.setStartAfter(node);range.collapse(true);
-    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);composer.focus();closeMentionPicker();
+    const chip=el('span',{class:'mention composer-mention',text:item.display||item.label.replace(/ · (Member|Role)$/,'')});
+    chip.dataset.mentionToken=item.token;chip.contentEditable='false';
+    if(item.color)chip.style.color=item.color;
+    if(item.avatar)chip.prepend(el('img',{class:'mention-avatar',src:item.avatar,alt:'',loading:'lazy'}));
+    const trailing=document.createTextNode(' '),fragment=document.createDocumentFragment();fragment.append(chip,trailing);range.insertNode(fragment);range.setStartAfter(trailing);range.collapse(true);
+    const selection=window.getSelection();composer.focus({preventScroll:true});selection.removeAllRanges();selection.addRange(range);closeMentionPicker();
     if(typeof updatePreview==='function')updatePreview();
   }
   function scheduleMentionSuggestions(){
@@ -3642,20 +3664,20 @@ $('impfile').onchange=async e=>{
       if(member&&member.user&&(!activeGuild||key.startsWith(activeGuild+':'))){
         const user=member.user,name=member.nick||user.global_name||user.username||'';
         if(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
+          peopleById.set(user.id,{label:'@'+name+' · Member',display:'@'+name,token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
       }
     }
     for(const user of users.values()){
       if(user&&user.id){
         const member=members.get(activeGuild+':'+user.id),name=user.global_name||user.username||'';
         if(name&&!peopleById.has(user.id)&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
+          peopleById.set(user.id,{label:'@'+name+' · Member',display:'@'+name,token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member),color:memberColor(member)});
       }
     }
     const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
     const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&(!query||r.name.toLocaleLowerCase().includes(query)))
       .sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6)
-      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>',color:roleColor(r)}));
+      .map(r=>({label:'@'+r.name+' · Role',display:'@'+r.name,token:'<@&'+r.id+'>',color:roleColor(r)}));
     const local=[...peopleById.values(),...roles].slice(0,8);
     mentionItems=local;mentionIndex=0;paintMentionPicker();
     if(activeGuild){
@@ -3664,7 +3686,7 @@ $('impfile').onchange=async e=>{
         if(requestId!==mentionRequestId)return;
         if(Array.isArray(found)){
           found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m),color:memberColor(m)}));
+          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',display:'@'+(m.nick||m.user.global_name||m.user.username),token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m),color:memberColor(m)}));
           const combined=new Map([...mentionItems,...remote].map(item=>[item.token,item]));
           mentionItems=[...combined.values()].slice(0,8);mentionIndex=0;paintMentionPicker();
         }

@@ -8,8 +8,9 @@ function fmtTs(sec,style){
 const mdWrap=(tag,m,p)=>{const n=el(tag);mdInline(m[1],n);p.append(n)};
 let chatMentionResolver=()=>null;
 function setChatMentionResolver(fn){chatMentionResolver=typeof fn==='function'?fn:()=>null}
+function getChatMentionDisplay(type,id){return chatMentionResolver(type,id)||null}
 function appendResolvedMention(parent,type,id,fallback){
-  const resolved=chatMentionResolver(type,id)||{};
+  const resolved=getChatMentionDisplay(type,id)||{};
   const node=el('span',{class:'mention',text:resolved.text||fallback});
   if(resolved.color)node.style.color=resolved.color;
   if(resolved.avatar)node.prepend(el('img',{class:'mention-avatar',src:resolved.avatar,alt:'',loading:'lazy'}));

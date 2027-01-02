@@ -230,6 +230,16 @@ function addActivity(title,detail='',kind='',details=null){
   try{localStorage.setItem(ACTIVITY_KEY,JSON.stringify(activityEntries))}catch(e){}
   renderActivity();
 }
+window.addEventListener('error',event=>{
+  if(typeof addActivity!=='function')return;
+  const detail={source:redactDiagnosticText(event.filename||''),line:event.lineno||null,column:event.colno||null,errorName:event.error&&event.error.name||'Error',errorMessage:redactDiagnosticText(event.message||'Unhandled application error')};
+  addActivity('Unhandled application error',detail.errorMessage,'bad',detail);
+});
+window.addEventListener('unhandledrejection',event=>{
+  if(typeof addActivity!=='function')return;
+  const reason=event.reason,detail={causeName:reason&&reason.name||typeof reason,causeMessage:redactDiagnosticText(reason&&reason.message||reason||'Unhandled promise rejection'),stack:redactDiagnosticText(reason&&reason.stack||'')};
+  addActivity('Unhandled promise rejection',detail.causeMessage,'bad',detail);
+});
 function renderActivity(){
   const box=$('activityItems');if(!box)return;box.replaceChildren();
   activityEntries.forEach(a=>{

@@ -894,7 +894,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.2a1b3b1e58ee3544">DEV BUILD 2027.01.02.2a1b3b1e58ee3544</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.e4e0cdf259d2ba89">DEV BUILD 2027.01.02.e4e0cdf259d2ba89</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3564,8 +3564,9 @@ $('impfile').onchange=async e=>{
     lastScrollTop=top;
   },{passive:true});
   window.addEventListener('whsender:channel-selected',e=>{
-    if(!opened)return;
     const next=e.detail&&e.detail.channelId||'';
+    if(replyTarget&&next!==replyTarget.channelId)clearReply();
+    if(!opened)return;
     if(next!==activeChannel){hasLoadedHistory=false;refreshHistory()}
   });
   window.addEventListener('whsender:message-create',e=>mergeMessage(e.detail));

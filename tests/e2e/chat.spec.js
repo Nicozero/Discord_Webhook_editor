@@ -58,6 +58,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   }));
   let historyRequests = 0;
   let olderRequests = 0;
+  const replyRequests = [];
 
   await page.addInitScript(({ guildId, channelId }) => {
     const webhook = {
@@ -158,6 +159,15 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '723456789012345681', token: 'created-webhook-token', name: 'Webhook Editor', channel_id: channelId }) });
     } else if (path === '/api/v10/channels/' + channelId) {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: channelId, guild_id: guildId, name: 'test-channel' }) });
+    } else if (path === '/api/v10/channels/' + channelId + '/messages' && route.request().method() === 'POST') {
+      const payload = route.request().postDataJSON();
+      replyRequests.push(payload);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: '923456789012345670', channel_id: channelId, guild_id: guildId,
+        author: { id: 'bot-user', username: 'TestBot', bot: true }, content: payload.content,
+        message_reference: payload.message_reference, timestamp: '2027-01-02T03:00:00.000Z',
+        attachments: [], embeds: [], components: []
+      }) });
     } else if (path === '/api/v10/channels/' + channelId + '/messages') {
       if (url.searchParams.has('before')) {
         olderRequests++;
@@ -367,6 +377,19 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await chatEditor.fill('Edited from chat context menu');
   await page.locator('#chatMessages .chat-inline-actions').getByText('Save').click();
   await expect(page.locator('#chatMessages')).toContainText('Edited from chat context menu');
+  await page.locator('#chatMessages .chat-message').filter({ hasText: 'Edited from chat context menu' }).click({ button: 'right' });
+  await expect(page.locator('#sheetlist')).toContainText('Reply');
+  await page.locator('#sheetlist').getByText('Reply', { exact: false }).click();
+  await expect(page.locator('#chatReplyBar')).toBeVisible();
+  await page.locator('#message').fill('Native reply test');
+  await page.locator('#send').click();
+  await expect.poll(() => replyRequests.length).toBe(1);
+  expect(replyRequests[0]).toMatchObject({
+    content: 'Native reply test',
+    message_reference: { message_id: '823456789012345679', fail_if_not_exists: true }
+  });
+  await expect(page.locator('#chatReplyBar')).toBeHidden();
+  await expect(page.locator('#chatMessages')).toContainText('Native reply test');
   await page.locator('#chatMessages .chat-message').filter({ hasText: 'Edited from chat context menu' }).click({ button: 'right' });
   await page.locator('#sheetlist').getByText('Delete Message').click();
   await expect(page.locator('#mDelete')).toHaveClass(/open/);

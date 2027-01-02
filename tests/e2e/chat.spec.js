@@ -394,7 +394,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#sheetlist .chat-reply-sender-row')).toContainText('Reply as Bot');
   await expect(page.locator('#sheetlist .chat-reply-sender-row')).toContainText('Reply as Webhook');
   await expect(page.locator('#sheetlist .chat-reply-sender-option')).toHaveCount(2);
-  await page.locator('#sheetlist').getByText('Reply as Bot', { exact: true }).click();
+  await page.locator('#sheetlist .chat-reply-sender-option').first().click();
   await expect(page.locator('#chatReplyBar')).toBeVisible();
   await page.locator('#message').fill('Native reply test');
   await page.locator('#send').click();

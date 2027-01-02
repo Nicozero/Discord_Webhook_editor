@@ -390,6 +390,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   });
   await expect(page.locator('#chatReplyBar')).toBeHidden();
   await expect(page.locator('#chatMessages')).toContainText('Native reply test');
+  await expect(page.locator('#chatMessages .chat-reply-reference')).toContainText('Edited from chat context menu');
   await page.locator('#chatMessages .chat-message').filter({ hasText: 'Edited from chat context menu' }).click({ button: 'right' });
   await page.locator('#sheetlist').getByText('Delete Message').click();
   await expect(page.locator('#mDelete')).toHaveClass(/open/);

@@ -622,3 +622,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatView #chatPullRefreshBottom{bottom:0;top:auto;align-items:flex-end;background:linear-gradient(0deg,rgba(0,0,0,.035),transparent)}
 #chatView .chat-pull-refresh-bottom .chat-pull-refresh-pill{margin:0 0 7px;transform:translateY(8px) scale(.94)}
 #chatView .chat-pull-refresh-bottom.ready .chat-pull-refresh-pill,#chatView .chat-pull-refresh-bottom.refreshing .chat-pull-refresh-pill{transform:translateY(0) scale(1)}
+
+/* Discord poll results and enriched mention UI */
+.poll-answer-line{display:flex;align-items:center;gap:7px;min-width:0}.poll-answer-text{flex:1;min-width:0;overflow-wrap:anywhere}.poll-answer-count{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}.poll-answer-track{display:block;height:5px;margin-top:5px;border-radius:99px;background:var(--dark);overflow:hidden}.poll-answer-fill{display:block;height:100%;border-radius:99px;background:var(--blurple);transition:width .2s ease}.pans.voted .poll-answer-text{font-weight:700}.mention-avatar{width:16px;height:16px;border-radius:50%;object-fit:cover;vertical-align:-3px;margin-right:3px}.mention-option{display:flex;align-items:center;gap:8px;text-align:left}.mention-option-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none}

@@ -459,6 +459,74 @@
   });
   const autoLive=$('chatLiveAutoConnect');
   if(autoLive){autoLive.checked=store.chatLiveAutoConnect===true;autoLive.addEventListener('change',()=>emit('whsender:live-auto-connect',{enabled:autoLive.checked}))}
+  const channelLoadButton=$('botChannelsLoad'),channelStatus=$('botChannelsStatus'),channelList=$('botChannelsList');
+  let botChannelGroups=[];
+  const hiddenChannelIds=()=>new Set(Array.isArray(store.hiddenChatChannels)?store.hiddenChatChannels:[]);
+  async function botPost(path,body,operation){
+    const response=await fetch(BOT_REST_PROXY+'/api/v10'+path,{method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(e){}
+    if(!response.ok){const error=Object.assign(new Error(data&&data.message||('HTTP '+response.status)),{status:response.status,discordCode:data&&data.code,discordMessage:data&&data.message,endpoint:path,operation});if(typeof addActivity==='function')addActivity(operation+' failed',errMsg(error),'bad',{operation,endpoint:safeRestEndpoint(path),method:'POST',transport:'http',httpStatus:response.status,discordCode:error.discordCode||null,discordMessage:redactDiagnosticText(error.discordMessage||''),responseBody:redactDiagnosticText(raw)});throw error}
+    if(typeof addActivity==='function')addActivity(operation+' succeeded','Discord returned HTTP '+response.status,'ok',{operation,endpoint:safeRestEndpoint(path),method:'POST',httpStatus:response.status});
+    return data;
+  }
+  function renderBotChannels(){
+    if(!channelList)return;channelList.replaceChildren();const hidden=hiddenChannelIds();
+    botChannelGroups.forEach(group=>{
+      const section=el('section',{class:'bot-channel-group'});section.append(el('strong',{class:'bot-channel-guild',text:group.name}));
+      group.channels.forEach(channel=>{
+        if(hidden.has(channel.id))return;
+        const row=el('div',{class:'bot-channel-row'}),info=el('div',{class:'bot-channel-info'});
+        info.append(el('b',{text:'# '+channel.name}),el('small',{text:channel.type===5?'Announcement':channel.type===15?'Forum':channel.type===16?'Media':'Text'}));
+        const count=group.webhooks?group.webhooks.filter(w=>w.channel_id===channel.id).length:null;
+        const indicator=el('span',{class:'bot-webhook-state '+(group.webhooks?'available':'unknown'),text:group.webhooks?(count?'Webhook available · '+count:'Webhook available · none found'):'Availability unknown · Manage Webhooks required'});
+        const actions=el('div',{class:'bot-channel-actions'});
+        const create=el('button',{type:'button',class:'ghost',text:'Create bot webhook'});
+        create.disabled=!group.webhooks||!!store.webhooks.some(w=>w.channelId===channel.id);
+        create.addEventListener('click',()=>createBotWebhook(group,channel,create));
+        const hide=el('button',{type:'button',class:'ghost',text:'Hide'});hide.addEventListener('click',()=>setChannelHidden(channel.id,true));
+        actions.append(create,hide);row.append(info,indicator,actions);section.append(row);
+      });
+      channelList.append(section);
+    });
+    const hidden=[...hiddenChannelIds()];
+    if(hidden.length){const section=el('section',{class:'bot-channel-group'});section.append(el('strong',{class:'bot-channel-guild',text:'Hidden channels'}));hidden.forEach(id=>{const channel=botChannelGroups.flatMap(g=>g.channels).find(c=>c.id===id),row=el('div',{class:'bot-channel-row'});row.append(el('span',{text:channel?'# '+channel.name:id}));const unhide=el('button',{type:'button',class:'ghost',text:'Unhide'});unhide.addEventListener('click',()=>setChannelHidden(id,false));row.append(unhide);section.append(row)});channelList.append(section)}
+  }
+  function setChannelHidden(id,hidden){const ids=hiddenChannelIds();hidden?ids.add(id):ids.delete(id);store.hiddenChatChannels=[...ids];save();renderBotChannels()}
+  async function createBotWebhook(group,channel,buttonEl){
+    if(!botReady())return;if(buttonEl)buttonEl.disabled=true;
+    try{
+      const webhook=await botPost('/channels/'+channel.id+'/webhooks',{name:'Webhook Editor'},'Create bot webhook');
+      if(!webhook||!webhook.id||!webhook.token)throw new Error('Discord did not return a usable webhook token.');
+      const url='https://discord.com/api/webhooks/'+webhook.id+'/'+webhook.token;
+      store.webhooks.push({url,channelId:channel.id,guildId:group.id,whName:webhook.name||'Webhook Editor',channelName:channel.name,guildName:group.name});
+      store.wh=store.webhooks.length-1;save();if(typeof renderAll==='function')renderAll();
+      if(typeof addActivity==='function')addActivity('Bot webhook added to channel','# '+channel.name+' · '+group.name,'ok',{channelId:channel.id,guildId:group.id,webhookId:webhook.id});
+      if(channelStatus)channelStatus.textContent='Created a bot webhook in #'+channel.name+'. It is now selected.';
+      renderBotChannels();
+    }catch(e){if(channelStatus)channelStatus.textContent='Could not create webhook in #'+channel.name+': '+errMsg(e);if(buttonEl)buttonEl.disabled=false}
+  }
+  async function loadBotChannels(){
+    if(!botReady()){if(channelStatus)channelStatus.textContent='Connect a bot token first.';return}
+    if(channelLoadButton)channelLoadButton.disabled=true;if(channelStatus)channelStatus.textContent='Loading servers and channels…';
+    try{
+      const guilds=await api('/users/@me/guilds',auth,{operation:'List bot servers'});
+      if(!Array.isArray(guilds))throw new Error('Discord returned an unexpected server list.');
+      let cursor=0;const groups=new Array(guilds.length);
+      const worker=async()=>{while(cursor<guilds.length){const index=cursor++,guild=guilds[index];let channels=[],webhooks=null;
+        try{const result=await api('/guilds/'+guild.id+'/channels',auth,{operation:'List channels · '+guild.name});channels=Array.isArray(result)?result:[]}
+        catch(e){if(typeof addActivity==='function')addActivity('Channel list unavailable',errMsg(e),'bad',{operation:'List guild channels',guildId:guild.id,guildName:guild.name,httpStatus:e&&e.status||null})}
+        try{const result=await api('/guilds/'+guild.id+'/webhooks',auth,{operation:'Check webhook availability · '+guild.name});webhooks=Array.isArray(result)?result:[]}
+        catch(e){webhooks=null}
+        groups[index]={id:guild.id,name:guild.name||'Server',webhooks,channels:channels.filter(c=>[0,5,15,16].includes(c.type)).sort((a,b)=>(a.position||0)-(b.position||0))};
+      }};
+      await Promise.all([worker(),worker(),worker()]);botChannelGroups=groups.filter(Boolean);
+      const total=botChannelGroups.reduce((n,g)=>n+g.channels.length,0);
+      if(channelStatus)channelStatus.textContent='Loaded '+total+' viewable text, announcement, forum and media channels across '+botChannelGroups.length+' servers. Webhook availability requires Manage Webhooks.';
+      renderBotChannels();
+    }catch(e){if(channelStatus)channelStatus.textContent='Could not load bot channels: '+errMsg(e)}
+    finally{if(channelLoadButton)channelLoadButton.disabled=false}
+  }
+  if(channelLoadButton)channelLoadButton.addEventListener('click',loadBotChannels);
   const composer=$('message'),mentionPicker=$('mentionPicker');
   let mentionRequestId=0;
   function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren();const box=mentionPicker.closest('.box');if(box)box.classList.remove('mention-open')}}

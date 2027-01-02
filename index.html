@@ -884,7 +884,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.6523787152383547">DEV BUILD 2027.01.02.6523787152383547</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.e189628c00c7ef97">DEV BUILD 2027.01.02.e189628c00c7ef97</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3552,7 +3552,7 @@ $('impfile').onchange=async e=>{
       if(!webhook||!webhook.id||!webhook.token)throw new Error('Discord did not return a usable webhook token.');
       const url='https://discord.com/api/webhooks/'+webhook.id+'/'+webhook.token;
       store.webhooks.push({url,channelId:channel.id,guildId:group.id,whName:webhook.name||'Webhook Editor',channelName:channel.name,guildName:group.name});
-      save();if(typeof renderAll==='function')renderAll();
+      save();if(typeof renderRail==='function')renderRail();if(typeof renderChans==='function')renderChans();
       if(typeof addActivity==='function')addActivity('Bot webhook added to channel','# '+channel.name+' · '+group.name,'ok',{channelId:channel.id,guildId:group.id,webhookId:webhook.id});
       if(channelStatus)channelStatus.textContent='Created a bot webhook in #'+channel.name+'. It is now selected.';
       renderBotChannels();

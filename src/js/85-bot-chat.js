@@ -202,7 +202,7 @@
       const head=el('div',{class:'hd'}),nm=el('span',{class:'nm',text:name});
       const color=roleColor(role);if(color)nm.style.color=color;
       head.append(nm);
-      if(roleName){const rb=badge(roleName,'role');if(color){rb.style.backgroundColor=color+'22';rb.style.color=color}head.append(rb)}
+      if(roleName){const rb=badge('ROLE · '+roleName,'role');rb.title='Role: '+roleName;if(color){rb.style.backgroundColor=color+'22';rb.style.color=color}head.append(rb)}
       const serverTag=serverTagFor(m);
       if(serverTag){
         const tag=badge(serverTag.tag,'server-tag');tag.title='Server tag';

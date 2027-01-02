@@ -643,6 +643,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatReplyStatus{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chatReplyCancel{flex:none;width:28px;height:28px;border-radius:6px;background:transparent;color:var(--muted);font-size:20px;line-height:1}
 #chatReplyCancel:hover{background:var(--hover);color:var(--text)}
+
+
+/* Render Discord message references as a compact, jumpable reply preview. */
+.chat-reply-reference{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;width:fit-content;max-width:100%;margin:2px 0 6px;padding:2px 8px 3px 10px;border:0;border-left:2px solid var(--muted);border-radius:0 5px 5px 0;background:transparent;color:var(--muted);font:inherit;font-size:11px;text-align:left;cursor:pointer;opacity:.9}
+.chat-reply-reference:hover{background:var(--side);opacity:1}
+.chat-reply-reference-author{font-weight:700;color:var(--text)}
+.chat-reply-reference-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(520px,70vw)}
+.chat-message.reply-target-highlight{background:rgba(88,101,242,.16);transition:background .2s ease}
 </style>
 </head>
 <body>
@@ -894,7 +902,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.e4e0cdf259d2ba89">DEV BUILD 2027.01.02.e4e0cdf259d2ba89</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.0d5ad3416f69120a">DEV BUILD 2027.01.02.0d5ad3416f69120a</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3291,6 +3299,24 @@ $('impfile').onchange=async e=>{
       if(typeof addActivity==='function')addActivity('Reply failed','Could not reach Discord.','bad',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id,causeName:error&&error.name||'Error'});
     }finally{if(sendButton)sendButton.disabled=false}
   }
+  function appendReplyReference(col,message){
+    const reference=message.message_reference;
+    if(!reference||!reference.message_id)return;
+    const original=message.referenced_message||records.get(reference.message_id)||null;
+    const author=original&&original.author||{},member=original?memberFor(original):null;
+    const name=original?((member&&member.nick)||author.global_name||author.username||'Unknown user'):'Original message';
+    const snippet=original?(String(original.content||'').replace(/\\s+/g,' ').slice(0,120)||'[Attachment or embed]'):'Message unavailable';
+    const preview=el('button',{type:'button',class:'chat-reply-reference'});
+    preview.append(el('span',{class:'chat-reply-reference-author',text:name}),el('span',{class:'chat-reply-reference-text',text:snippet}));
+    preview.addEventListener('click',()=>{
+      const target=messages.querySelector('.chat-message[data-message-id="'+reference.message_id+'"]');
+      if(!target)return;
+      target.scrollIntoView({block:'center',behavior:'smooth'});
+      target.classList.add('reply-target-highlight');
+      setTimeout(()=>target.classList.remove('reply-target-highlight'),1400);
+    });
+    col.append(preview);
+  }
   function attachReplyAction(row,m){
     if(m.deleted)return;
     const webhook=selected(),url=webhook&&webhook.url||'',match=/webhooks\/(\d+)\//.exec(url);
@@ -3396,6 +3422,7 @@ $('impfile').onchange=async e=>{
       if(m.edited_timestamp)head.append(el('span',{class:'edited',text:'(edited)'}));
       col.append(head);
     }else if(m.edited_timestamp)col.append(el('span',{class:'edited',text:'(edited)'}));
+    appendReplyReference(col,m);
     if(m.deleted)col.append(el('span',{class:'chat-deleted',text:'(deleted)'}));
     if(m.content){const body=el('div',{class:'body'});renderBody(body,m.content);col.append(body)}
     else if(!m.deleted&&!((m.attachments||[]).length||(m.embeds||[]).length||(m.components||[]).length||m.poll))col.append(el('div',{class:'chat-empty-content',text:contentIntentEnabled?'[No text content]':'[Message content unavailable — enable Message Content intent]'}));

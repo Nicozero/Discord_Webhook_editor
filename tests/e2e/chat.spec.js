@@ -216,7 +216,9 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#chatMessages .poll')).toContainText('10 votes');
   await expect(page.locator('#chatMessages .poll-answer-count').first()).toHaveText('7 · 70%');
   await expect.poll(() => page.evaluate(() => { const cache = JSON.parse(localStorage.getItem('whsender_chat_cache_v1') || '{}'); return Object.values(cache).reduce((n, entry) => n + (entry.messages || []).length, 0); })).toBeGreaterThan(0);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('whsender:gateway-status', { detail: { connected: false, connecting: false } })));
   await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
+  await expect.poll(() => page.evaluate(() => !!window.__fakeGateway)).toBe(false);
   await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');

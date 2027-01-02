@@ -577,7 +577,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connecting::after{background:#faa61a}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
 #feed.chat-mode #empty,#feed.chat-mode #log{display:none!important}
 #chatView{display:none;position:relative;flex:1;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
-.chat-pull-refresh{height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;font-weight:600;transition:height .08s ease}
+.chat-pull-refresh{height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;font-weight:600;transition:height .18s cubic-bezier(.2,.8,.2,1)}
 .chat-pull-refresh.ready{color:var(--head)}
 #chatView.open{display:flex}
 
@@ -595,6 +595,11 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatMessages{order:2;touch-action:pan-y}
 #chatView .chat-pull-refresh:not(.chat-pull-refresh-bottom){order:1}
 #chatView .chat-pull-refresh.refreshing{color:var(--head)}
+#chatView .chat-pull-refresh.refreshing::before{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:chatRefreshSpin .7s linear infinite}
+@keyframes chatRefreshSpin{to{transform:rotate(360deg)}}
+.chat-message.deleted{background:rgba(237,66,69,.10);border-left:3px solid #ed4245;border-radius:6px}
+.chat-message.deleted .chat-deleted{color:#ed4245;font-style:normal;font-weight:700}
+.box.mention-open{overflow:visible;position:relative;z-index:81}
 /* Keep mention suggestions above the composer in both desktop and mobile layouts. */
 .inwrap{isolation:isolate}
 .mention-picker{z-index:80}

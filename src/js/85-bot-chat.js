@@ -489,8 +489,8 @@
       });
       channelList.append(section);
     });
-    const hidden=[...hiddenChannelIds()];
-    if(hidden.length){const section=el('section',{class:'bot-channel-group'});section.append(el('strong',{class:'bot-channel-guild',text:'Hidden channels'}));hidden.forEach(id=>{const channel=botChannelGroups.flatMap(g=>g.channels).find(c=>c.id===id),row=el('div',{class:'bot-channel-row'});row.append(el('span',{text:channel?'# '+channel.name:id}));const unhide=el('button',{type:'button',class:'ghost',text:'Unhide'});unhide.addEventListener('click',()=>setChannelHidden(id,false));row.append(unhide);section.append(row)});channelList.append(section)}
+    const hiddenIds=[...hiddenChannelIds()];
+    if(hiddenIds.length){const section=el('section',{class:'bot-channel-group'});section.append(el('strong',{class:'bot-channel-guild',text:'Hidden channels'}));hiddenIds.forEach(id=>{const channel=botChannelGroups.flatMap(g=>g.channels).find(c=>c.id===id),row=el('div',{class:'bot-channel-row'});row.append(el('span',{text:channel?'# '+channel.name:id}));const unhide=el('button',{type:'button',class:'ghost',text:'Unhide'});unhide.addEventListener('click',()=>setChannelHidden(id,false));row.append(unhide);section.append(row)});channelList.append(section)}
   }
   function setChannelHidden(id,hidden){const ids=hiddenChannelIds();hidden?ids.add(id):ids.delete(id);store.hiddenChatChannels=[...ids];save();renderBotChannels()}
   async function createBotWebhook(group,channel,buttonEl){

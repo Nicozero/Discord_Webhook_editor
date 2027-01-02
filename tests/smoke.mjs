@@ -49,13 +49,18 @@ assert.equal(valid('https://attacker@discord.com/api/webhooks/123456/token'), fa
 
 
 const pagesWorkflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
-assert.match(pagesWorkflow, /workflows:\s*\["Validate"\][\s\S]*?types:\s*\[completed\][\s\S]*?branches:\s*\[main, beta\]/);
+assert.match(pagesWorkflow, /workflows:\s*\["Validate"\][\s\S]*?types:\s*\[completed\][\s\S]*?branches:\s*\[main, beta, experimental\]/);
 assert.match(pagesWorkflow, /workflow_run\.conclusion == 'success'/);
 assert.match(pagesWorkflow, /workflow_run\.event == 'push'/);
 assert.match(pagesWorkflow, /status=completed/);
 assert.match(pagesWorkflow, /select\(\.conclusion == "success" and \.event == "push"\)/);
 assert.match(pagesWorkflow, /main_sha="\$HEAD_SHA"/);
 assert.match(pagesWorkflow, /beta_sha="\$HEAD_SHA"/);
+assert.match(pagesWorkflow, /experimental_sha="\$HEAD_SHA"/);
+assert.match(pagesWorkflow, /ref: \$\{\{ steps\.resolve\.outputs\.experimental_sha \}\}/);
+assert.match(pagesWorkflow, /deployment-revision\.txt/);
+assert.match(pagesWorkflow, /cmp --silent/);
+assert.match(pagesWorkflow, /steps\.dedupe\.outputs\.skip/);
 assert.match(pagesWorkflow, /A newer successful beta validation exists/);
 assert.match(pagesWorkflow, /A newer successful main validation exists/);
 assert.match(pagesWorkflow, /ref: \$\{\{ steps\.resolve\.outputs\.main_sha \}\}/);

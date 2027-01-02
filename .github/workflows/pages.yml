@@ -102,17 +102,48 @@ jobs:
 
       - name: Configure Pages
         if: steps.resolve.outputs.skip != 'true'
+        id: pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      - name: Upload site
+      # The workflow_run trigger fires once for each validated branch. Those
+      # events can resolve to the same combined site revision, so compare the
+      # exact three-branch revision against the currently published site.
+      - name: Check whether this site revision is already deployed
         if: steps.resolve.outputs.skip != 'true'
+        id: dedupe
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+          MAIN_SHA: ${{ steps.resolve.outputs.main_sha }}
+          BETA_SHA: ${{ steps.resolve.outputs.beta_sha }}
+          EXPERIMENTAL_SHA: ${{ steps.resolve.outputs.experimental_sha }}
+        run: |
+          marker="site/deployment-revision.txt"
+          printf 'main=%s\\nbeta=%s\\nexperimental=%s\\n' "$MAIN_SHA" "$BETA_SHA" "$EXPERIMENTAL_SHA" > "$marker"
+
+          current="$(mktemp)"
+          if curl --fail --silent --show-error --location \\
+            -H 'Cache-Control: no-cache' \\
+            "$PAGES_BASE_URL/deployment-revision.txt?check=$GITHUB_RUN_ID" \\
+            --output "$current" 2>/dev/null; then
+            if cmp --silent "$marker" "$current"; then
+              echo "The exact main/beta/experimental revision is already live; skipping duplicate deployment."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "The published site revision differs; deployment is required."
+            fi
+          else
+            echo "No readable deployment marker exists yet; deployment is required."
+          fi
+
+      - name: Upload site
+        if: steps.resolve.outputs.skip != 'true' && steps.dedupe.outputs.skip != 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
       - name: Deploy site
-        if: steps.resolve.outputs.skip != 'true'
+        if: steps.resolve.outputs.skip != 'true' && steps.dedupe.outputs.skip != 'true'
         id: deployment
         uses: actions/deploy-pages@v4

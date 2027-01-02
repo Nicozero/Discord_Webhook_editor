@@ -634,6 +634,15 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 
 /* Bot channel manager */
 #botChannelsList{display:flex;flex-direction:column;gap:10px;margin-top:10px;max-height:38vh;overflow:auto}.bot-channel-group{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:9px}.bot-channel-guild{font-size:13px;color:var(--head)}.bot-channel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line)}.bot-channel-info{display:flex;flex:1;min-width:110px;flex-direction:column;gap:2px}.bot-channel-info b{font-size:13px}.bot-channel-info small{font-size:11px;color:var(--muted)}.bot-webhook-state{font-size:11px;color:var(--muted)}.bot-webhook-state.available{color:#3ba55c}.bot-channel-actions{display:flex;gap:5px}.bot-channel-actions button,.bot-channel-row>button{padding:5px 8px;font-size:11px}
+
+
+/* Native reply composer state */
+.chat-reply-bar{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 12px;margin:0 0 6px;border-left:3px solid var(--blurple);border-radius:6px;background:var(--side);font-size:12px;color:var(--muted)}
+.chat-reply-bar[hidden]{display:none}
+#chatReplyLabel{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+#chatReplyStatus{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatReplyCancel{flex:none;width:28px;height:28px;border-radius:6px;background:transparent;color:var(--muted);font-size:20px;line-height:1}
+#chatReplyCancel:hover{background:var(--hover);color:var(--text)}
 </style>
 </head>
 <body>
@@ -744,6 +753,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
       <div class="box">
         <div id="files"></div>
         <div class="format-tools" id="formattools" hidden><button type="button" class="fmt" data-md="**" title="Bold"><b>B</b></button><button type="button" class="fmt" data-md="*" title="Italic"><i>I</i></button><button type="button" class="fmt" data-md="||" title="Spoiler">||</button><button type="button" class="fmt" data-md="`" title="Code">&lt;/&gt;</button></div>
+        <div id="chatReplyBar" class="chat-reply-bar" hidden><span id="chatReplyLabel"></span><span id="chatReplyStatus" role="status"></span><button type="button" id="chatReplyCancel" aria-label="Cancel reply">×</button></div>
         <div class="bar" id="bar">
           <button class="ibtn" id="plus" title="Attach or add embed" data-ic="addc"></button>
           <input type="file" id="filein" multiple hidden>
@@ -884,7 +894,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.89c7b3b31e39a2f5">DEV BUILD 2027.01.02.89c7b3b31e39a2f5</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.5fc7d4ffb6a7150c">DEV BUILD 2027.01.02.5fc7d4ffb6a7150c</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -1787,12 +1797,14 @@ function askDelete(row,go){
   openM('mDelete');
 }
 function openSheet(row){
-  const a=row._act,l=$('sheetlist');l.innerHTML='';
-  l.append(el('button',{class:'sitem',text:'\u270E  Edit Message',onclick:()=>{closeM('mSheet');a.edit()}}));
-  l.append(el('button',{class:'sitem',text:'\u{1F4CB}  Copy Text',onclick:()=>{closeM('mSheet');try{navigator.clipboard.writeText(a.copy())}catch(e){}}}));
-  l.append(el('button',{class:'sitem',text:'\u21BB  Refresh from Discord',onclick:()=>{closeM('mSheet');a.refresh()}}));
-  l.append(el('button',{class:'sitem red',text:'\u{1F5D1}  Delete Message',onclick:()=>{closeM('mSheet');askDelete(row,a.del)}}));
-  l.append(el('button',{class:'sitem',text:'Cancel',onclick:()=>closeM('mSheet')}));
+  const a=row._act||{},l=$('sheetlist');l.innerHTML='';
+  const item=(label,action,cls='sitem')=>l.append(el('button',{class:cls,text:label,onclick:()=>{closeM('mSheet');action()}}));
+  if(a.reply)item('↩  Reply',a.reply);
+  if(a.edit)item('✎  Edit Message',a.edit);
+  if(a.copy)item('📋  Copy Text',()=>{try{navigator.clipboard.writeText(a.copy())}catch(e){}});
+  if(a.refresh)item('↻  Refresh from Discord',a.refresh);
+  if(a.del)item('🗑  Delete Message',()=>askDelete(row,a.del),'sitem red');
+  item('Cancel',()=>{});
   openM('mSheet');
 }
 function addTools(row,body,id,url,content,rec,thread){
@@ -3084,6 +3096,7 @@ $('impfile').onchange=async e=>{
     const value=cached&&cached.primary_guild&&author.primary_guild===undefined?Object.assign({},author,{primary_guild:cached.primary_guild}):author;
     users.set(author.id,value);
   }
+  let replyTarget=null;
   let opened=true,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
   let hasLoadedHistory=false,refreshingLatest=false,lastScrollTop=0,liveConnected=false,pullStartY=0,pullStartScrollTop=0,pullDistance=0,pullActive=false,pullRefreshing=false,mentionTimer=0,mentionRange=null,mentionItems=[],mentionIndex=0;
   const snowflake=/^\d{17,20}$/;
@@ -3230,6 +3243,72 @@ $('impfile').onchange=async e=>{
     if(!primary||primary.identity_enabled!==true||!primary.identity_guild_id||!primary.tag)return null;
     return primary;
   }
+  function beginReply(message){
+    if(!botReady()||!activeChannel)return;
+    const author=message.author||{},member=memberFor(message);
+    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\\s+/g,' ').slice(0,120)};
+    const bar=$('chatReplyBar'),label=$('chatReplyLabel');
+    if(bar&&label){label.textContent='Replying to '+replyTarget.author+' · '+replyTarget.preview;bar.hidden=false}
+    const sendButton=$('send');if(sendButton)sendButton.onclick=sendReply;
+    if(composer)composer.focus({preventScroll:true});
+  }
+  function clearReply(){
+    replyTarget=null;
+    const bar=$('chatReplyBar');if(bar)bar.hidden=true;
+    const status=$('chatReplyStatus');if(status)status.textContent='';
+    const sendButton=$('send');if(sendButton)sendButton.onclick=()=>send();
+  }
+  async function sendReply(){
+    if(!replyTarget||!botReady()||!activeChannel)return;
+    if(replyTarget.channelId!==activeChannel){clearReply();return}
+    const draft=currentMsg(),content=(draft.content||'').trim(),status=$('chatReplyStatus');
+    if(!content){if(status)status.textContent='Write a message before sending.';return}
+    if(draft.files.length||draft.embeds.length||draft.components.length||draft.poll){
+      if(status)status.textContent='Replies currently support text only. Remove attachments, embeds, buttons or polls first.';
+      return;
+    }
+    const target={...replyTarget},sendButton=$('send');
+    if(sendButton)sendButton.disabled=true;
+    if(status)status.textContent='Sending reply…';
+    try{
+      const response=await fetch(BOT_REST_PROXY+'/api/v10/channels/'+encodeURIComponent(activeChannel)+'/messages',{
+        method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},
+        body:JSON.stringify({content,message_reference:{message_id:target.id,fail_if_not_exists:true},allowed_mentions:{parse:['users','roles']}})
+      });
+      const raw=await response.text();let result=null;try{result=raw?JSON.parse(raw):null}catch(e){}
+      if(!response.ok){
+        const message=result&&result.message||('Discord returned HTTP '+response.status);
+        if(status)status.textContent=message;
+        if(typeof addActivity==='function')addActivity('Reply failed',message,'bad',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id,httpStatus:response.status,discordCode:result&&result.code!==undefined?result.code:null});
+        return;
+      }
+      if(result&&result.id)mergeMessage(result);
+      composer.innerHTML='';clearReply();
+      if(typeof updatePreview==='function')updatePreview();
+      if(typeof addActivity==='function')addActivity('Reply sent','Discord accepted the reply.','ok',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id});
+    }catch(error){
+      if(status)status.textContent='Could not reach Discord. Your message is still in the composer.';
+      if(typeof addActivity==='function')addActivity('Reply failed','Could not reach Discord.','bad',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id,causeName:error&&error.name||'Error'});
+    }finally{if(sendButton)sendButton.disabled=false}
+  }
+  function attachReplyAction(row,m){
+    if(m.deleted)return;
+    const webhook=selected(),url=webhook&&webhook.url||'',match=/\\/webhooks\\/(\\d+)\\/([^/?#]+)/.exec(url);
+    const canManage=!!(m.webhook_id&&match&&match[1]===m.webhook_id&&typeof openSheet==='function');
+    const actions={reply:()=>beginReply(m),copy:()=>m.content||''};
+    if(canManage){row._replyActions=actions;return}
+    row._act=actions;
+    row.addEventListener('contextmenu',event=>{event.preventDefault();if(row._act)openSheet(row)});
+    let holdTimer=0,holdX=0,holdY=0;
+    row.addEventListener('touchstart',event=>{
+      if(!row._act||!event.touches||!event.touches[0])return;
+      holdX=event.touches[0].clientX;holdY=event.touches[0].clientY;
+      holdTimer=setTimeout(()=>{holdTimer=0;if(row.isConnected&&row._act)openSheet(row)},500);
+    },{passive:true});
+    const cancelHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0}};
+    row.addEventListener('touchmove',event=>{const point=event.touches&&event.touches[0];if(point&&(Math.abs(point.clientX-holdX)>12||Math.abs(point.clientY-holdY)>12))cancelHold()},{passive:true});
+    ['touchend','touchcancel'].forEach(type=>row.addEventListener(type,cancelHold,{passive:true}));
+  }
   function attachWebhookActions(row,m){
     const webhook=selected(),url=webhook&&webhook.url||'',match=/\/webhooks\/(\d+)\/([^/?#]+)/.exec(url);
     if(m.deleted||!m.webhook_id||!match||match[1]!==m.webhook_id||typeof openSheet!=='function')return;
@@ -3273,7 +3352,7 @@ $('impfile').onchange=async e=>{
         mergeMessage(await response.json());
       }catch(e){flash('Could not reach Discord.');if(typeof addActivity==='function')addActivity('Chat message refresh failed','Could not reach Discord.','bad',{operation:'Refresh webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')})}
     };
-    row._act={edit,del,copy:()=>m.content||'',refresh};
+    row._act=Object.assign({},row._replyActions||{},{edit,del,refresh});
     row.addEventListener('contextmenu',event=>{event.preventDefault();if(row._act)openSheet(row)});
     let holdTimer=0,holdX=0,holdY=0;
     row.addEventListener('touchstart',event=>{
@@ -3326,6 +3405,7 @@ $('impfile').onchange=async e=>{
     if(m.poll){try{col.append(buildPoll(m.poll))}catch(err){}}
     (m.stickers||[]).forEach(s=>{if(s.name)col.append(el('div',{class:'chat-sticker',text:'Sticker: '+s.name}))});
     row.append(col);
+    attachReplyAction(row,m);
     attachWebhookActions(row,m);
     return{row,key,ts:stamp};
   }
@@ -3606,6 +3686,7 @@ $('impfile').onchange=async e=>{
   }
   if(channelLoadButton)channelLoadButton.addEventListener('click',loadBotChannels);
   const composer=$('message'),mentionPicker=$('mentionPicker');
+  const replyCancel=$('chatReplyCancel');if(replyCancel)replyCancel.addEventListener('click',clearReply);
   let mentionRequestId=0;
   function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren();const box=mentionPicker.closest('.box');if(box)box.classList.remove('mention-open')}}
   function paintMentionPicker(){
@@ -3697,6 +3778,11 @@ $('impfile').onchange=async e=>{
     }
   }
   if(composer){
+    composer.addEventListener('keydown',event=>{
+      if(!replyTarget||event.isComposing||event.key!=='Enter'||event.shiftKey||event.defaultPrevented)return;
+      if(mentionPicker&&!mentionPicker.hidden)return;
+      event.preventDefault();event.stopImmediatePropagation();sendReply();
+    },true);
     composer.addEventListener('input',scheduleMentionSuggestions);
     composer.addEventListener('keyup',e=>{if(e.key==='@'||e.key==='Backspace'||e.key===' '||e.key.length===1)scheduleMentionSuggestions()});
     composer.addEventListener('compositionend',scheduleMentionSuggestions);

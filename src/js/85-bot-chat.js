@@ -48,16 +48,21 @@
     try{members.set(key,await api('/guilds/'+guildId+'/members/'+userId,auth))}
     catch(e){members.set(key,null)}
   }
-  const userLookups=new Set();
+  const userLookupPromises=new Map(),userLookupDone=new Set();
   async function ensureUser(userId){
     if(!userId||!botReady())return;
     const cached=users.get(userId);
-    if(cached&&cached.primary_guild||userLookups.has(userId))return;
-    userLookups.add(userId);
-    try{
-      const user=await api('/users/'+userId,auth);
-      if(user&&user.id)users.set(userId,user);
-    }catch(e){}
+    if(cached&&cached.primary_guild||userLookupDone.has(userId))return;
+    if(userLookupPromises.has(userId))return userLookupPromises.get(userId);
+    const task=(async()=>{
+      try{
+        const user=await api('/users/'+userId,auth);
+        if(user&&user.id){users.set(userId,user);userLookupDone.add(userId)}
+      }catch(e){}
+      finally{userLookupPromises.delete(userId)}
+    })();
+    userLookupPromises.set(userId,task);
+    return task;
   }
   async function enrichMembers(list,guildId,version){
     if(!botReady())return;

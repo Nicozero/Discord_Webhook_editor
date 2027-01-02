@@ -137,7 +137,7 @@ function buildPoll(p){
   const box=el('div',{class:'poll'}),q=el('div',{class:'pq'});renderText(q,p.question&&p.question.text||'Poll');box.append(q);
   const counts=Array.isArray(p.results&&p.results.answer_counts)?p.results.answer_counts:[],byId=new Map(counts.map(x=>[Number(x.id),Number(x.count)||0]));
   const total=counts.reduce((sum,x)=>sum+(Number(x.count)||0),0),finalized=!!(p.results&&p.results.is_finalized);
-  box.append(el('div',{class:'psub',text:p.allow_multiselect?'Select one or more answers':'Select one answer'}));
+  box.append(el('div',{class:'psub',text:p.allow_multiselect?'Multiple answers allowed':'Single answer poll'}));
   (p.answers||[]).forEach(a=>{
     const pm=a.poll_media||{},count=byId.get(Number(a.answer_id))||0,percent=total?Math.round(count/total*100):0;
     const row=el('div',{class:'pans'+(counts.some(x=>Number(x.id)===Number(a.answer_id)&&x.me_voted)?' voted':'')}),top=el('div',{class:'poll-answer-line'});

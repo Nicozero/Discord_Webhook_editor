@@ -299,9 +299,10 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
     el.scrollTop = 0;
     touch('touchstart', 100);
     touch('touchmove', 150);
-    if (document.querySelector('#chatPullRefresh')?.style.height !== '50px') throw new Error('pull buffer did not display partial distance');
+    const indicator = document.querySelector('#chatPullRefresh');
+    if (Math.abs(parseFloat(indicator?.style.height || '0') - 36) > 0.1) throw new Error('pull buffer did not apply the expected resistance');
     touch('touchmove', 190);
-    if (document.querySelector('#chatPullRefresh')?.style.height !== '72px') throw new Error('pull threshold did not display 72px buffer');
+    if (Math.abs(parseFloat(indicator?.style.height || '0') - 64.8) > 0.1 || !indicator.classList.contains('ready')) throw new Error('pull threshold did not enter the ready state with resistance');
     touch('touchend', 190);
   });
   await expect.poll(() => historyRequests).toBe(disconnectedPullCount + 1);

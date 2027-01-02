@@ -173,7 +173,7 @@
   function beginReply(message){
     if(!botReady()||!activeChannel)return;
     const author=message.author||{},member=memberFor(message);
-    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\\s+/g,' ').slice(0,120)};
+    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\s+/g,' ').slice(0,120)};
     const bar=$('chatReplyBar'),label=$('chatReplyLabel');
     if(bar&&label){label.textContent='Replying to '+replyTarget.author+' · '+replyTarget.preview;bar.hidden=false}
     const sendButton=$('send');if(sendButton)sendButton.onclick=sendReply;
@@ -220,7 +220,7 @@
   }
   function attachReplyAction(row,m){
     if(m.deleted)return;
-    const webhook=selected(),url=webhook&&webhook.url||'',match=/\\/webhooks\\/(\\d+)\\/([^/?#]+)/.exec(url);
+    const webhook=selected(),url=webhook&&webhook.url||'',match=/webhooks\/(\d+)\//.exec(url);
     const canManage=!!(m.webhook_id&&match&&match[1]===m.webhook_id&&typeof openSheet==='function');
     const actions={reply:()=>beginReply(m),copy:()=>m.content||''};
     if(canManage){row._replyActions=actions;return}

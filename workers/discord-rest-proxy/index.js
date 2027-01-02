@@ -16,12 +16,14 @@ function isAllowedRoute(method, pathname) {
       new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "(?:/(?:channels|emojis|stickers))?$").test(pathname) ||
       new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "/members/" + SNOWFLAKE + "$").test(pathname) ||
       new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "/members/search$").test(pathname) ||
-      new RegExp("^/api/v10/channels/" + SNOWFLAKE + "(?:/messages(?:/" + SNOWFLAKE + ")?)?$").test(pathname)
+      new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "/webhooks$").test(pathname) ||
+      new RegExp("^/api/v10/channels/" + SNOWFLAKE + "(?:/messages(?:/" + SNOWFLAKE + ")?|/webhooks)?$").test(pathname)
     );
   }
 
   if (method === "POST") {
-    return new RegExp("^/api/v10/channels/" + SNOWFLAKE + "/messages$").test(pathname);
+    return new RegExp("^/api/v10/channels/" + SNOWFLAKE + "/messages$").test(pathname) ||
+      new RegExp("^/api/v10/channels/" + SNOWFLAKE + "/webhooks$").test(pathname);
   }
 
   if (method === "PATCH" || method === "DELETE") {

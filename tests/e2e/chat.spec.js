@@ -13,7 +13,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       channel_id: channelId,
       guild_id: guildId,
       author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
-      content: 'Historical message <@423456789012345678> <@&323456789012345678>',
+      content: 'Historical message <@423456789012345678> <@&323456789012345678> <t:1798797600:R>',
       timestamp: '2027-01-01T10:00:00.000Z',
       edited_timestamp: '2027-01-01T10:01:00.000Z',
       attachments: [],
@@ -275,6 +275,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(historical.locator('.body .mention').nth(0)).toHaveCSS('color', 'rgb(255, 0, 0)');
   await expect(historical.locator('.body .mention-avatar').first()).toHaveCount(1);
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
+  await expect(historical.locator('.body .mention').nth(2)).toHaveText(/ago|yesterday/);
   await expect.poll(() => userLookupRequests).toBeGreaterThan(0);
   await page.evaluate(userId => window.__emitGateway('PRESENCE_UPDATE', { user: { id: userId }, activities: [{ name: 'Minecraft', type: 0 }] }), userId);
   await expect(historical.locator('.body .mention').first()).toHaveAttribute('title', 'Playing Minecraft');

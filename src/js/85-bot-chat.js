@@ -73,8 +73,14 @@
     const task=(async()=>{
       try{
         const user=await api('/users/'+userId,auth);
-        if(user&&user.id){users.set(userId,user);userLookupDone.add(userId)}
-      }catch(e){}
+        if(user&&user.id){
+          users.set(userId,user);userLookupDone.add(userId);
+          if(user.primary_guild){
+            records.forEach(message=>{if(message.author&&message.author.id===userId)message.author=Object.assign({},message.author,{primary_guild:user.primary_guild})});
+            writeChatCache();renderMessages(true);
+          }
+        }
+      }catch(e){if(typeof addActivity==='function')addActivity('User profile lookup failed',errMsg(e),'pending',{operation:'Fetch user profile and Server Tag',userId,httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null})}
       finally{userLookupPromises.delete(userId)}
     })();
     userLookupPromises.set(userId,task);

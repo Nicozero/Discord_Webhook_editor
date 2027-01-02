@@ -5,6 +5,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   const channelId = '223456789012345678';
   const roleId = '323456789012345678';
   const userId = '423456789012345678';
+  let userLookupRequests = 0;
   const appUserId = '523456789012345678';
   const history = [
     {

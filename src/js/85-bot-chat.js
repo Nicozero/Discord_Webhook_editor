@@ -481,7 +481,7 @@
         const indicator=el('span',{class:'bot-webhook-state '+(group.webhooks?'available':'unknown'),text:group.webhooks?(count?'Webhook available · '+count:'Webhook available · none found'):'Availability unknown · Manage Webhooks required'});
         const actions=el('div',{class:'bot-channel-actions'});
         const create=el('button',{type:'button',class:'ghost',text:'Create bot webhook'});
-        create.disabled=!group.webhooks||!!store.webhooks.some(w=>w.channelId===channel.id);
+        create.disabled=!group.webhooks;
         create.addEventListener('click',()=>createBotWebhook(group,channel,create));
         const hide=el('button',{type:'button',class:'ghost',text:'Hide'});hide.addEventListener('click',()=>setChannelHidden(channel.id,true));
         actions.append(create,hide);row.append(info,indicator,actions);section.append(row);

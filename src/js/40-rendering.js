@@ -12,6 +12,8 @@ function appendResolvedMention(parent,type,id,fallback){
   const resolved=chatMentionResolver(type,id)||{};
   const node=el('span',{class:'mention',text:resolved.text||fallback});
   if(resolved.color)node.style.color=resolved.color;
+  if(resolved.avatar)node.prepend(el('img',{class:'mention-avatar',src:resolved.avatar,alt:'',loading:'lazy'}));
+  if(resolved.title)node.title=resolved.title;
   parent.append(node);
 }
 function emojiImg(name,id,an,code,big){

@@ -617,6 +617,23 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 /* Keep mention suggestions above the composer in both desktop and mobile layouts. */
 .inwrap{isolation:isolate}
 .mention-picker{z-index:80}
+
+
+/* Seamless bottom pull-to-refresh: the timeline itself follows the finger. */
+#chatView{position:relative;isolation:isolate}
+#chatMessages{position:absolute;inset:0;z-index:2;width:100%;transition:transform .24s cubic-bezier(.22,1,.36,1);will-change:transform}
+#chatMessages.pull-dragging{transition:none}
+#chatView .chat-pull-refresh{position:absolute;left:0;right:0;z-index:3;height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.025),transparent)}
+#chatView #chatPullRefresh{top:0;bottom:auto}
+#chatView #chatPullRefreshBottom{bottom:0;top:auto;align-items:flex-end;background:linear-gradient(0deg,rgba(0,0,0,.035),transparent)}
+#chatView .chat-pull-refresh-bottom .chat-pull-refresh-pill{margin:0 0 7px;transform:translateY(8px) scale(.94)}
+#chatView .chat-pull-refresh-bottom.ready .chat-pull-refresh-pill,#chatView .chat-pull-refresh-bottom.refreshing .chat-pull-refresh-pill{transform:translateY(0) scale(1)}
+
+/* Discord poll results and enriched mention UI */
+.poll-answer-line{display:flex;align-items:center;gap:7px;min-width:0}.poll-answer-text{flex:1;min-width:0;overflow-wrap:anywhere}.poll-answer-count{flex:none;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}.poll-answer-track{display:block;height:5px;margin-top:5px;border-radius:99px;background:var(--dark);overflow:hidden}.poll-answer-fill{display:block;height:100%;border-radius:99px;background:var(--blurple);transition:width .2s ease}.pans.voted .poll-answer-text{font-weight:700}.mention-avatar{width:16px;height:16px;border-radius:50%;object-fit:cover;vertical-align:-3px;margin-right:3px}.mention-option{display:flex;align-items:center;gap:8px;text-align:left}.mention-option-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;flex:none}
+
+/* Bot channel manager */
+#botChannelsList{display:flex;flex-direction:column;gap:10px;margin-top:10px;max-height:38vh;overflow:auto}.bot-channel-group{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid var(--line);border-radius:9px}.bot-channel-guild{font-size:13px;color:var(--head)}.bot-channel-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--line)}.bot-channel-info{display:flex;flex:1;min-width:110px;flex-direction:column;gap:2px}.bot-channel-info b{font-size:13px}.bot-channel-info small{font-size:11px;color:var(--muted)}.bot-webhook-state{font-size:11px;color:var(--muted)}.bot-webhook-state.available{color:#3ba55c}.bot-channel-actions{display:flex;gap:5px}.bot-channel-actions button,.bot-channel-row>button{padding:5px 8px;font-size:11px}
 </style>
 </head>
 <body>
@@ -760,6 +777,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <h2>Settings</h2>
   <label>ACTIVITY</label>
   <button class="ghost" id="activityOpen" type="button">Open general log</button>
+  <label>CHAT</label>
+  <label class="tgl"><input type="checkbox" id="chatLiveAutoConnect"> Connect Gateway automatically when opening chat</label>
+  <div class="hint">Off by default. Chat history still loads over REST. Turn Live on with the LIVE control when you want real-time updates.</div>
+  <label>BOT CHANNELS</label>
+  <div class="hint">Browse channels the bot can view, check webhook availability, create a bot webhook where it has Manage Webhooks, or hide channels from this list.</div>
+  <button class="ghost" id="botChannelsLoad" type="button">Load bot channels</button>
+  <div id="botChannelsStatus" class="hint" aria-live="polite"></div>
+  <div id="botChannelsList"></div>
   <label>EMOJI</label>
   <label class="tgl"><input type="checkbox" id="animtoggle"> Play animated emoji in the emoji picker</label>
   <div class="hint">Off by default to save bandwidth: animated emoji in the picker stay still until you hover over them. Chat, preview and the message box always animate.</div>
@@ -859,7 +884,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.5cad9d87ff4d1970">DEV BUILD 2027.01.02.5cad9d87ff4d1970</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.259707131b51fffa">DEV BUILD 2027.01.02.259707131b51fffa</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -1467,6 +1492,16 @@ function addActivity(title,detail='',kind='',details=null){
   try{localStorage.setItem(ACTIVITY_KEY,JSON.stringify(activityEntries))}catch(e){}
   renderActivity();
 }
+window.addEventListener('error',event=>{
+  if(typeof addActivity!=='function')return;
+  const detail={source:redactDiagnosticText(event.filename||''),line:event.lineno||null,column:event.colno||null,errorName:event.error&&event.error.name||'Error',errorMessage:redactDiagnosticText(event.message||'Unhandled application error')};
+  addActivity('Unhandled application error',detail.errorMessage,'bad',detail);
+});
+window.addEventListener('unhandledrejection',event=>{
+  if(typeof addActivity!=='function')return;
+  const reason=event.reason,detail={causeName:reason&&reason.name||typeof reason,causeMessage:redactDiagnosticText(reason&&reason.message||reason||'Unhandled promise rejection'),stack:redactDiagnosticText(reason&&reason.stack||'')};
+  addActivity('Unhandled promise rejection',detail.causeMessage,'bad',detail);
+});
 function renderActivity(){
   const box=$('activityItems');if(!box)return;box.replaceChildren();
   activityEntries.forEach(a=>{
@@ -1549,6 +1584,8 @@ function appendResolvedMention(parent,type,id,fallback){
   const resolved=chatMentionResolver(type,id)||{};
   const node=el('span',{class:'mention',text:resolved.text||fallback});
   if(resolved.color)node.style.color=resolved.color;
+  if(resolved.avatar)node.prepend(el('img',{class:'mention-avatar',src:resolved.avatar,alt:'',loading:'lazy'}));
+  if(resolved.title)node.title=resolved.title;
   parent.append(node);
 }
 function emojiImg(name,id,an,code,big){
@@ -1669,14 +1706,21 @@ const fileUrl=f=>{let u=urlCache.get(f);if(!u){u=URL.createObjectURL(f);urlCache
 const durLabel=h=>h<24?h+(h===1?' hour':' hours'):(h/24)+(h===24?' day':' days');
 const emojiCodeOf=em=>'<'+(em.animated?'a':'')+':'+em.name+':'+em.id+'>';
 function buildPoll(p){
-  const box=el('div',{class:'poll'}),q=el('div',{class:'pq'});renderText(q,p.question.text);box.append(q);
+  const box=el('div',{class:'poll'}),q=el('div',{class:'pq'});renderText(q,p.question&&p.question.text||'Poll');box.append(q);
+  const counts=Array.isArray(p.results&&p.results.answer_counts)?p.results.answer_counts:[],byId=new Map(counts.map(x=>[Number(x.id),Number(x.count)||0]));
+  const total=counts.reduce((sum,x)=>sum+(Number(x.count)||0),0),finalized=!!(p.results&&p.results.is_finalized);
   box.append(el('div',{class:'psub',text:p.allow_multiselect?'Select one or more answers':'Select one answer'}));
-  p.answers.forEach(a=>{
-    const pm=a.poll_media||{},row=el('div',{class:'pans'},el('span',{class:'pdot'+(p.allow_multiselect?' sq':'')}));
-    if(pm.emoji)row.append(pm.emoji.id?emojiImg(pm.emoji.name,pm.emoji.id,!!pm.emoji.animated,emojiCodeOf(pm.emoji),false):el('span',{text:pm.emoji.name}));
-    row.append(el('span',{text:pm.text||''}));box.append(row);
+  (p.answers||[]).forEach(a=>{
+    const pm=a.poll_media||{},count=byId.get(Number(a.answer_id))||0,percent=total?Math.round(count/total*100):0;
+    const row=el('div',{class:'pans'+(counts.some(x=>Number(x.id)===Number(a.answer_id)&&x.me_voted)?' voted':'')}),top=el('div',{class:'poll-answer-line'});
+    const dot=el('span',{class:'pdot'+(p.allow_multiselect?' sq':'')});
+    if(pm.emoji)top.append(pm.emoji.id?emojiImg(pm.emoji.name,pm.emoji.id,!!pm.emoji.animated,emojiCodeOf(pm.emoji),false):el('span',{text:pm.emoji.name}));
+    top.append(dot,el('span',{class:'poll-answer-text',text:pm.text||''}),el('span',{class:'poll-answer-count',text:count+' · '+percent+'%'}));
+    const track=el('span',{class:'poll-answer-track'}),fill=el('span',{class:'poll-answer-fill'});fill.style.width=percent+'%';track.append(fill);row.append(top,track);box.append(row);
   });
-  box.append(el('div',{class:'pfoot2',text:'0 votes \u2022 '+durLabel(p.duration||24)+' left'}));
+  const expiry=p.expiry?new Date(p.expiry):null,expired=expiry&&expiry.getTime()<=Date.now();
+  const status=finalized?'Final results':expired?'Poll ended':expiry?'Ends '+expiry.toLocaleString():durLabel(p.duration||24)+' poll';
+  box.append(el('div',{class:'pfoot2',text:total+' '+(total===1?'vote':'votes')+' · '+status}));
   return box;
 }
 function buildButtons(rows){
@@ -3005,7 +3049,17 @@ $('impfile').onchange=async e=>{
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
-  const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set(),pollRefreshTimers=new Map();
+  const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),presenceByUser=new Map(),deletedIds=new Set(),pollRefreshTimers=new Map();
+  const CHAT_CACHE_KEY='whsender_chat_cache_v1',CHAT_CACHE_LIMIT=8,CHAT_MESSAGE_LIMIT=100,CHAT_CACHE_TTL=7*86400000;
+  function readChatCache(channel){
+    try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}'),entry=all&&all[channel];if(!entry||!Array.isArray(entry.messages)||Date.now()-(Number(entry.updatedAt)||0)>CHAT_CACHE_TTL)return [];return entry.messages.filter(m=>m&&m.id&&m.channel_id===channel)}catch(e){return []}
+  }
+  function writeChatCache(){
+    if(!activeChannel||!records.size)return;
+    try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}');all[activeChannel]={updatedAt:Date.now(),messages:[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b)).slice(-CHAT_MESSAGE_LIMIT)};Object.keys(all).sort((a,b)=>(Number(all[b].updatedAt)||0)-(Number(all[a].updatedAt)||0)).slice(CHAT_CACHE_LIMIT).forEach(key=>delete all[key]);let value=JSON.stringify(all);while(value.length>1800000&&all[activeChannel].messages.length>20){all[activeChannel].messages=all[activeChannel].messages.slice(-Math.max(20,Math.floor(all[activeChannel].messages.length*.75)));value=JSON.stringify(all)}localStorage.setItem(CHAT_CACHE_KEY,value)}catch(e){if(typeof addActivity==='function')addActivity('Chat cache could not be saved','Browser storage is unavailable or full.','pending',{operation:'Persist chat history',channelId:activeChannel,causeName:e&&e.name||'Error',causeMessage:String(e&&e.message||'').slice(0,300)})}
+  }
+  function restoreChatCache(channel){const cached=readChatCache(channel);records.clear();deletedIds.clear();cached.forEach(m=>{cacheAuthor(m.author);records.set(m.id,m)});beforeId=cached.length?cached[0].id:'';canLoadOlder=cached.length>=50;hasLoadedHistory=!!cached.length;if(cached.length)renderMessages(false);return cached.length}
+
   function cacheAuthor(author){
     if(!author||!author.id)return;
     const cached=users.get(author.id);
@@ -3096,7 +3150,10 @@ $('impfile').onchange=async e=>{
     if(type==='user'){
       const member=members.get(activeGuild+':'+id),user=users.get(id)||(member&&member.user);
       const name=(member&&member.nick)||(user&&user.global_name)||(user&&user.username);
-      return name?{text:'@'+name}:{text:'@unknown-user'};
+      const presence=presenceByUser.get(id),activity=(presence&&presence.activities||[]).find(a=>a&&a.name);
+      const avatar=user?avatarUrl({author:user,guild_id:activeGuild},member):'';
+      const title=activity?((activity.type===0?'Playing ':activity.type===2?'Listening to ':activity.type===3?'Watching ':'')+activity.name):'';
+      return name?{text:'@'+name,avatar,title}:{text:'@unknown-user'};
     }
     if(type==='channel')return{text:'#'+(store.ccache[id]||'unknown')};
     return null;
@@ -3167,24 +3224,24 @@ $('impfile').onchange=async e=>{
         save.disabled=true;status.textContent='Saving…';
         try{
           const response=await fetch(endpoint+'/messages/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:textarea.value})});
-          if(!response.ok){status.textContent='Could not edit ('+response.status+').';save.disabled=false;return}
+          if(!response.ok){status.textContent='Could not edit ('+response.status+').';if(typeof addActivity==='function')addActivity('Chat message edit failed',status.textContent,'bad',{operation:'Edit webhook message',messageId:m.id,httpStatus:response.status});save.disabled=false;return}
           const updated=await response.json();editor.remove();if(body)body.hidden=false;mergeMessage(updated);
-        }catch(e){status.textContent='Could not reach Discord.';save.disabled=false}
+        }catch(e){status.textContent='Could not reach Discord.';if(typeof addActivity==='function')addActivity('Chat message edit failed',status.textContent,'bad',{operation:'Edit webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')});save.disabled=false}
       };
     };
     const del=async()=>{
       try{
         const response=await fetch(endpoint+'/messages/'+m.id,{method:'DELETE'});
         if(response.ok||response.status===204)applyDelete(m.id);
-        else flash('Could not delete the message ('+response.status+').');
-      }catch(e){flash('Could not reach Discord.')}
+        else{flash('Could not delete the message ('+response.status+').');if(typeof addActivity==='function')addActivity('Chat message delete failed','Discord returned HTTP '+response.status,'bad',{operation:'Delete webhook message',messageId:m.id,httpStatus:response.status})}
+      }catch(e){flash('Could not reach Discord.');if(typeof addActivity==='function')addActivity('Chat message delete failed','Could not reach Discord.','bad',{operation:'Delete webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')})}
     };
     const refresh=async()=>{
       try{
         const response=await fetch(endpoint+'/messages/'+m.id);
-        if(!response.ok){flash('Could not refresh the message ('+response.status+').');return}
+        if(!response.ok){flash('Could not refresh the message ('+response.status+').');if(typeof addActivity==='function')addActivity('Chat message refresh failed','Discord returned HTTP '+response.status,'bad',{operation:'Refresh webhook message',messageId:m.id,httpStatus:response.status});return}
         mergeMessage(await response.json());
-      }catch(e){flash('Could not reach Discord.')}
+      }catch(e){flash('Could not reach Discord.');if(typeof addActivity==='function')addActivity('Chat message refresh failed','Could not reach Discord.','bad',{operation:'Refresh webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')})}
     };
     row._act={edit,del,copy:()=>m.content||'',refresh};
     row.addEventListener('contextmenu',event=>{event.preventDefault();if(row._act)openSheet(row)});
@@ -3263,21 +3320,23 @@ $('impfile').onchange=async e=>{
     const next=Object.assign({},old,m);
     if(old.deleted||deletedIds.has(m.id))next.deleted=true;
     records.set(m.id,next);
+    writeChatCache();
     renderMessages(true);
   }
   function applyDelete(id){
     deletedIds.add(id);
     const old=records.get(id);if(!old)return;
-    old.deleted=true;old.deletedAt=Date.now();records.set(id,old);renderMessages(true);
+    old.deleted=true;old.deletedAt=Date.now();records.set(id,old);writeChatCache();renderMessages(true);
   }
   async function refreshHistory(){
     const w=selected(),channel=w&&w.channelId,guild=w&&w.guildId;
     if(!botReady()){say('Connect a bot token to load chat history. User-token sessions are not used for bot chat.');return}
     if(!channel||!snowflake.test(channel)){say('Select a webhook with a valid channel ID first.');return}
     const version=++generation;
-    if(activeChannel&&activeChannel!==channel){deletedIds.clear();hasLoadedHistory=false;}
-    if(activeChannel!==channel)hasLoadedHistory=false;
-    activeChannel=channel;activeGuild=guild||'';beforeId='';canLoadOlder=false;records.clear();messages.replaceChildren();
+    const channelChanged=activeChannel!==channel;
+    if(channelChanged){activeChannel=channel;activeGuild=guild||'';restoreChatCache(channel)}else if(guild)activeGuild=guild;
+    beforeId=records.size?[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b))[0].id:'';canLoadOlder=records.size>=50;
+    if(!records.size)messages.replaceChildren();
     say('Loading the latest messages…');
     emit('whsender:chat-open',{channelId:channel,guildId:activeGuild});
     try{
@@ -3288,10 +3347,12 @@ $('impfile').onchange=async e=>{
       if(version!==generation)return;
       if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
-      beforeId=list.length?list[list.length-1].id:'';
-      canLoadOlder=list.length===50;
+      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      const oldestCached=[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b))[0];
+      beforeId=oldestCached?oldestCached.id:'';
+      canLoadOlder=list.length===50||records.size>=50;
       hasLoadedHistory=true;
+      writeChatCache();
       renderMessages(false);
       say(list.length?'Loaded '+list.length+' recent messages. Live updates are enabled when Gateway is connected.':'No messages returned. Check the bot has View Channel and Read Message History permissions.');
       if(activeGuild)enrichMembers(list,activeGuild,version);
@@ -3308,6 +3369,7 @@ $('impfile').onchange=async e=>{
       list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       if(list.length)beforeId=list[list.length-1].id;
       canLoadOlder=list.length===50;
+      writeChatCache();
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
       say(list.length?'Loaded '+list.length+' older messages.':'No older messages found.');
@@ -3323,6 +3385,7 @@ $('impfile').onchange=async e=>{
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
       list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      writeChatCache();
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
     }catch(e){if(version===generation)say(errMsg(e))}
@@ -3342,11 +3405,14 @@ $('impfile').onchange=async e=>{
   const pullIndicators={top:pullIndicator,bottom:$('chatPullRefreshBottom')};
   let pullEdge='auto';
   const paintPull=()=>{
+    const resisted=Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72);
+    messages.classList.toggle('pull-dragging',pullActive);
+    messages.style.transform=pullActive?(pullEdge==='top'?'translate3d(0,'+resisted+'px,0)':'translate3d(0,-'+resisted+'px,0)'):pullRefreshing?(pullEdge==='top'?'translate3d(0,48px,0)':'translate3d(0,-48px,0)'):'';
     Object.entries(pullIndicators).forEach(([edge,indicator])=>{
       if(!indicator)return;
       const active=pullActive&&pullEdge===edge;
       const visible=pullRefreshing&&pullEdge===edge;
-      indicator.style.height=(visible?48:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
+      indicator.style.height=(visible?48:active?resisted:0)+'px';
       const label=indicator.querySelector('.chat-pull-refresh-label');
       if(label)label.textContent=pullRefreshing?'Loading new messages…':active&&pullDistance>=PULL_REFRESH_THRESHOLD?'Release to load new messages':edge==='bottom'?'Pull up for new messages':'Pull down for new messages';
       indicator.classList.toggle('ready',active&&pullDistance>=PULL_REFRESH_THRESHOLD);
@@ -3401,7 +3467,7 @@ $('impfile').onchange=async e=>{
     pollRefreshTimers.set(messageId,setTimeout(async()=>{
       pollRefreshTimers.delete(messageId);
       if(channelId!==activeChannel)return;
-      try{mergeMessage(await api('/channels/'+channelId+'/messages/'+messageId,auth,{operation:'Refresh poll results'}))}catch(e){}
+      try{mergeMessage(await api('/channels/'+channelId+'/messages/'+messageId,auth,{operation:'Refresh poll results'}))}catch(e){if(typeof addActivity==='function')addActivity('Poll results refresh failed',errMsg(e),'bad',{operation:'Refresh poll results',channelId,messageId,httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null})}
     },180));
   });
   window.addEventListener('whsender:message-delete',e=>{const d=e.detail||{};if(d.channel_id===activeChannel)applyDelete(d.id)});
@@ -3426,6 +3492,9 @@ $('impfile').onchange=async e=>{
   window.addEventListener('whsender:guild-member-remove',e=>{
     const d=e.detail||{},user=d.user||{};if(d.guild_id&&user.id)members.delete(d.guild_id+':'+user.id);renderMessages(true);
   });
+  window.addEventListener('whsender:presence-update',e=>{
+    const d=e.detail||{},user=d.user||{};if(!user.id)return;presenceByUser.set(user.id,d);renderMessages(true);
+  });
   window.addEventListener('whsender:gateway-status',e=>{
     const d=e.detail||{};liveConnected=!!d.connected;const connecting=!!d.connecting&&!liveConnected;userDownIntent=false;
     button.classList.toggle('live-connected',liveConnected);
@@ -3434,6 +3503,76 @@ $('impfile').onchange=async e=>{
     button.title=liveConnected?'Live chat connected':connecting?'Connecting to Discord Gateway…':'Live chat disconnected';
     button.setAttribute('aria-label',button.title);
   });
+  const autoLive=$('chatLiveAutoConnect');
+  if(autoLive){autoLive.checked=store.chatLiveAutoConnect===true;autoLive.addEventListener('change',()=>emit('whsender:live-auto-connect',{enabled:autoLive.checked}))}
+  const channelLoadButton=$('botChannelsLoad'),channelStatus=$('botChannelsStatus'),channelList=$('botChannelsList');
+  let botChannelGroups=[];
+  const hiddenChannelIds=()=>new Set(Array.isArray(store.hiddenChatChannels)?store.hiddenChatChannels:[]);
+  async function botPost(path,body,operation){
+    const response=await fetch(BOT_REST_PROXY+'/api/v10'+path,{method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(e){}
+    if(!response.ok){const error=Object.assign(new Error(data&&data.message||('HTTP '+response.status)),{status:response.status,discordCode:data&&data.code,discordMessage:data&&data.message,endpoint:path,operation});if(typeof addActivity==='function')addActivity(operation+' failed',errMsg(error),'bad',{operation,endpoint:safeRestEndpoint(path),method:'POST',transport:'http',httpStatus:response.status,discordCode:error.discordCode||null,discordMessage:redactDiagnosticText(error.discordMessage||''),responseBody:redactDiagnosticText(raw)});throw error}
+    if(typeof addActivity==='function')addActivity(operation+' succeeded','Discord returned HTTP '+response.status,'ok',{operation,endpoint:safeRestEndpoint(path),method:'POST',httpStatus:response.status});
+    return data;
+  }
+  function renderBotChannels(){
+    if(!channelList)return;channelList.replaceChildren();const hidden=hiddenChannelIds();
+    botChannelGroups.forEach(group=>{
+      const section=el('section',{class:'bot-channel-group'});section.append(el('strong',{class:'bot-channel-guild',text:group.name}));
+      group.channels.forEach(channel=>{
+        if(hidden.has(channel.id))return;
+        const row=el('div',{class:'bot-channel-row'}),info=el('div',{class:'bot-channel-info'});
+        info.append(el('b',{text:'# '+channel.name}),el('small',{text:channel.type===5?'Announcement':channel.type===15?'Forum':channel.type===16?'Media':'Text'}));
+        const count=group.webhooks?group.webhooks.filter(w=>w.channel_id===channel.id).length:null;
+        const indicator=el('span',{class:'bot-webhook-state '+(group.webhooks?'available':'unknown'),text:group.webhooks?(count?'Webhook available · '+count:'Webhook available · none found'):'Availability unknown · Manage Webhooks required'});
+        const actions=el('div',{class:'bot-channel-actions'});
+        const create=el('button',{type:'button',class:'ghost',text:'Create bot webhook'});
+        create.disabled=!group.webhooks;
+        create.addEventListener('click',()=>createBotWebhook(group,channel,create));
+        const hide=el('button',{type:'button',class:'ghost',text:'Hide'});hide.addEventListener('click',()=>setChannelHidden(channel.id,true));
+        actions.append(create,hide);row.append(info,indicator,actions);section.append(row);
+      });
+      channelList.append(section);
+    });
+    const hidden=[...hiddenChannelIds()];
+    if(hidden.length){const section=el('section',{class:'bot-channel-group'});section.append(el('strong',{class:'bot-channel-guild',text:'Hidden channels'}));hidden.forEach(id=>{const channel=botChannelGroups.flatMap(g=>g.channels).find(c=>c.id===id),row=el('div',{class:'bot-channel-row'});row.append(el('span',{text:channel?'# '+channel.name:id}));const unhide=el('button',{type:'button',class:'ghost',text:'Unhide'});unhide.addEventListener('click',()=>setChannelHidden(id,false));row.append(unhide);section.append(row)});channelList.append(section)}
+  }
+  function setChannelHidden(id,hidden){const ids=hiddenChannelIds();hidden?ids.add(id):ids.delete(id);store.hiddenChatChannels=[...ids];save();renderBotChannels()}
+  async function createBotWebhook(group,channel,buttonEl){
+    if(!botReady())return;if(buttonEl)buttonEl.disabled=true;
+    try{
+      const webhook=await botPost('/channels/'+channel.id+'/webhooks',{name:'Webhook Editor'},'Create bot webhook');
+      if(!webhook||!webhook.id||!webhook.token)throw new Error('Discord did not return a usable webhook token.');
+      const url='https://discord.com/api/webhooks/'+webhook.id+'/'+webhook.token;
+      store.webhooks.push({url,channelId:channel.id,guildId:group.id,whName:webhook.name||'Webhook Editor',channelName:channel.name,guildName:group.name});
+      store.wh=store.webhooks.length-1;save();if(typeof renderAll==='function')renderAll();
+      if(typeof addActivity==='function')addActivity('Bot webhook added to channel','# '+channel.name+' · '+group.name,'ok',{channelId:channel.id,guildId:group.id,webhookId:webhook.id});
+      if(channelStatus)channelStatus.textContent='Created a bot webhook in #'+channel.name+'. It is now selected.';
+      renderBotChannels();
+    }catch(e){if(channelStatus)channelStatus.textContent='Could not create webhook in #'+channel.name+': '+errMsg(e);if(buttonEl)buttonEl.disabled=false}
+  }
+  async function loadBotChannels(){
+    if(!botReady()){if(channelStatus)channelStatus.textContent='Connect a bot token first.';return}
+    if(channelLoadButton)channelLoadButton.disabled=true;if(channelStatus)channelStatus.textContent='Loading servers and channels…';
+    try{
+      const guilds=await api('/users/@me/guilds',auth,{operation:'List bot servers'});
+      if(!Array.isArray(guilds))throw new Error('Discord returned an unexpected server list.');
+      let cursor=0;const groups=new Array(guilds.length);
+      const worker=async()=>{while(cursor<guilds.length){const index=cursor++,guild=guilds[index];let channels=[],webhooks=null;
+        try{const result=await api('/guilds/'+guild.id+'/channels',auth,{operation:'List channels · '+guild.name});channels=Array.isArray(result)?result:[]}
+        catch(e){if(typeof addActivity==='function')addActivity('Channel list unavailable',errMsg(e),'bad',{operation:'List guild channels',guildId:guild.id,guildName:guild.name,httpStatus:e&&e.status||null})}
+        try{const result=await api('/guilds/'+guild.id+'/webhooks',auth,{operation:'Check webhook availability · '+guild.name});webhooks=Array.isArray(result)?result:[]}
+        catch(e){webhooks=null}
+        groups[index]={id:guild.id,name:guild.name||'Server',webhooks,channels:channels.filter(c=>[0,5,15,16].includes(c.type)).sort((a,b)=>(a.position||0)-(b.position||0))};
+      }};
+      await Promise.all([worker(),worker(),worker()]);botChannelGroups=groups.filter(Boolean);
+      const total=botChannelGroups.reduce((n,g)=>n+g.channels.length,0);
+      if(channelStatus)channelStatus.textContent='Loaded '+total+' viewable text, announcement, forum and media channels across '+botChannelGroups.length+' servers. Webhook availability requires Manage Webhooks.';
+      renderBotChannels();
+    }catch(e){if(channelStatus)channelStatus.textContent='Could not load bot channels: '+errMsg(e)}
+    finally{if(channelLoadButton)channelLoadButton.disabled=false}
+  }
+  if(channelLoadButton)channelLoadButton.addEventListener('click',loadBotChannels);
   const composer=$('message'),mentionPicker=$('mentionPicker');
   let mentionRequestId=0;
   function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren();const box=mentionPicker.closest('.box');if(box)box.classList.remove('mention-open')}}
@@ -3441,7 +3580,9 @@ $('impfile').onchange=async e=>{
     if(!mentionPicker)return;
     mentionPicker.replaceChildren();
     mentionItems.forEach((item,index)=>{
-      const option=el('button',{type:'button',class:'mention-option'+(index===mentionIndex?' active':''),role:'option',text:item.label});
+      const option=el('button',{type:'button',class:'mention-option'+(index===mentionIndex?' active':''),role:'option'});
+      if(item.avatar)option.append(el('img',{class:'mention-option-avatar',src:item.avatar,alt:'',loading:'lazy'}));
+      const label=el('span',{text:item.label});if(item.color)label.style.color=item.color;option.append(label);
       option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>insertMention(item));mentionPicker.append(option);
     });
     mentionPicker.hidden=!mentionItems.length;
@@ -3487,20 +3628,20 @@ $('impfile').onchange=async e=>{
       if(member&&member.user&&(!activeGuild||key.startsWith(activeGuild+':'))){
         const user=member.user,name=member.nick||user.global_name||user.username||'';
         if(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},member)});
       }
     }
     for(const user of users.values()){
       if(user&&user.id){
         const name=user.global_name||user.username||'';
         if(name&&!peopleById.has(user.id)&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
-          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>',avatar:avatarUrl({author:user,guild_id:activeGuild},null)});
       }
     }
     const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
     const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&(!query||r.name.toLocaleLowerCase().includes(query)))
       .sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6)
-      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));
+      .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>',color:roleColor(r)}));
     const local=[...peopleById.values(),...roles].slice(0,8);
     mentionItems=local;mentionIndex=0;paintMentionPicker();
     if(activeGuild){
@@ -3509,7 +3650,7 @@ $('impfile').onchange=async e=>{
         if(requestId!==mentionRequestId)return;
         if(Array.isArray(found)){
           found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>'}));
+          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>',avatar:avatarUrl({author:m.user,guild_id:activeGuild},m)}));
           const combined=new Map([...mentionItems,...remote].map(item=>[item.token,item]));
           mentionItems=[...combined.values()].slice(0,8);mentionIndex=0;paintMentionPicker();
         }
@@ -3616,7 +3757,7 @@ $('impfile').onchange=async e=>{
     current.onopen=()=>{if(generation!==connectionGeneration||stopped)return;connecting=false;gatewayStage='awaiting-hello';status.textContent='Gateway connected; waiting for Hello…'};
     current.onmessage=event=>{
       if(generation!==connectionGeneration||stopped)return;
-      let packet;try{packet=JSON.parse(event.data)}catch(e){status.textContent='Received an unreadable Gateway packet.';return}
+      let packet;try{packet=JSON.parse(event.data)}catch(e){status.textContent='Received an unreadable Gateway packet.';if(typeof addActivity==='function')addActivity('Gateway packet could not be parsed','Discord sent a WebSocket frame that was not valid JSON.','bad',{transport:'websocket',stage:gatewayStage,causeName:e&&e.name||'SyntaxError',causeMessage:String(e&&e.message||'').slice(0,300)});return}
       if(packet.s!==undefined&&packet.s!==null)sequence=packet.s;
       switch(packet.op){
         case 10:{
@@ -3665,6 +3806,8 @@ $('impfile').onchange=async e=>{
             const d=packet.d||{};emit('whsender:guild-member',{guild_id:d.guild_id,member:d});
           }else if(packet.t==='GUILD_MEMBER_REMOVE'){
             emit('whsender:guild-member-remove',packet.d||{});
+          }else if(packet.t==='PRESENCE_UPDATE'){
+            emit('whsender:presence-update',packet.d||{});
           }
           break;
         }
@@ -3686,7 +3829,7 @@ $('impfile').onchange=async e=>{
         case 11:heartbeatOutstanding=false;break;
       }
     };
-    current.onerror=()=>{if(generation===connectionGeneration&&!stopped)status.textContent='Gateway network error; waiting for reconnect…'};
+    current.onerror=()=>{if(generation===connectionGeneration&&!stopped){status.textContent='Gateway network error; waiting for reconnect…';if(typeof addActivity==='function')addActivity('Gateway WebSocket error','The browser reported a Gateway transport error.','bad',{transport:'websocket',stage:gatewayStage,readyState:current.readyState})}};
     current.onclose=event=>{
       if(generation!==connectionGeneration||stopped)return;
       const lastHeartbeatInterval=heartbeatInterval;
@@ -3744,7 +3887,12 @@ $('impfile').onchange=async e=>{
   }
   window.addEventListener('whsender:chat-open',e=>{
     const d=e.detail||{};if(d.channelId)channelInput.value=d.channelId;
-    if(stopped)start();
+    if(store&&store.chatLiveAutoConnect===true&&stopped)start();
+  });
+  window.addEventListener('whsender:live-auto-connect',e=>{
+    if(store)store.chatLiveAutoConnect=!!(e.detail&&e.detail.enabled);
+    if(typeof save==='function')save();
+    if(store&&store.chatLiveAutoConnect===true&&stopped&&channelInput.value.trim())start();
   });
   window.addEventListener('whsender:gateway-toggle',()=>stopped?start():stop());
   contentIntent.addEventListener('change',()=>emit('whsender:gateway-config-changed',{messageContent:contentIntent.checked}));

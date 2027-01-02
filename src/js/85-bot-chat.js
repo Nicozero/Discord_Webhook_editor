@@ -491,8 +491,9 @@
     lastScrollTop=top;
   },{passive:true});
   window.addEventListener('whsender:channel-selected',e=>{
-    if(!opened)return;
     const next=e.detail&&e.detail.channelId||'';
+    if(replyTarget&&next!==replyTarget.channelId)clearReply();
+    if(!opened)return;
     if(next!==activeChannel){hasLoadedHistory=false;refreshHistory()}
   });
   window.addEventListener('whsender:message-create',e=>mergeMessage(e.detail));

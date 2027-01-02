@@ -215,12 +215,14 @@ function askDelete(row,go){
   openM('mDelete');
 }
 function openSheet(row){
-  const a=row._act,l=$('sheetlist');l.innerHTML='';
-  l.append(el('button',{class:'sitem',text:'\u270E  Edit Message',onclick:()=>{closeM('mSheet');a.edit()}}));
-  l.append(el('button',{class:'sitem',text:'\u{1F4CB}  Copy Text',onclick:()=>{closeM('mSheet');try{navigator.clipboard.writeText(a.copy())}catch(e){}}}));
-  l.append(el('button',{class:'sitem',text:'\u21BB  Refresh from Discord',onclick:()=>{closeM('mSheet');a.refresh()}}));
-  l.append(el('button',{class:'sitem red',text:'\u{1F5D1}  Delete Message',onclick:()=>{closeM('mSheet');askDelete(row,a.del)}}));
-  l.append(el('button',{class:'sitem',text:'Cancel',onclick:()=>closeM('mSheet')}));
+  const a=row._act||{},l=$('sheetlist');l.innerHTML='';
+  const item=(label,action,cls='sitem')=>l.append(el('button',{class:cls,text:label,onclick:()=>{closeM('mSheet');action()}}));
+  if(a.reply)item('↩  Reply',a.reply);
+  if(a.edit)item('✎  Edit Message',a.edit);
+  if(a.copy)item('📋  Copy Text',()=>{try{navigator.clipboard.writeText(a.copy())}catch(e){}});
+  if(a.refresh)item('↻  Refresh from Discord',a.refresh);
+  if(a.del)item('🗑  Delete Message',()=>askDelete(row,a.del),'sitem red');
+  item('Cancel',()=>{});
   openM('mSheet');
 }
 function addTools(row,body,id,url,content,rec,thread){

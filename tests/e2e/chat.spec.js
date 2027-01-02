@@ -184,7 +184,9 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
         })
       });
     } else if (path === '/api/v10/guilds/' + guildId + '/members/search') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ nick: 'Role Nick', roles: [roleId], user: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null } }]) });
+      const query = (url.searchParams.get('query') || '').toLowerCase();
+      const matches = query.includes('role') ? [{ nick: 'Role Nick', roles: [roleId], user: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null } }] : [];
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matches) });
     } else if (path.startsWith('/api/v10/guilds/' + guildId + '/members/')) {
       await route.fulfill({
         status: 200,

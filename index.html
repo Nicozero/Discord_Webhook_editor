@@ -583,7 +583,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connecting::after{background:#faa61a}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
 #feed.chat-mode #empty,#feed.chat-mode #log{display:none!important}
 #chatView{display:none;position:relative;flex:1;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
-.chat-pull-refresh{height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;font-weight:600;transition:height .08s ease}
+.chat-pull-refresh{height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;font-weight:600;transition:height .18s cubic-bezier(.2,.8,.2,1)}
 .chat-pull-refresh.ready{color:var(--head)}
 #chatView.open{display:flex}
 
@@ -601,6 +601,11 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatMessages{order:2;touch-action:pan-y}
 #chatView .chat-pull-refresh:not(.chat-pull-refresh-bottom){order:1}
 #chatView .chat-pull-refresh.refreshing{color:var(--head)}
+#chatView .chat-pull-refresh.refreshing::before{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:chatRefreshSpin .7s linear infinite}
+@keyframes chatRefreshSpin{to{transform:rotate(360deg)}}
+.chat-message.deleted{background:rgba(237,66,69,.10);border-left:3px solid #ed4245;border-radius:6px}
+.chat-message.deleted .chat-deleted{color:#ed4245;font-style:normal;font-weight:700}
+.box.mention-open{overflow:visible;position:relative;z-index:81}
 /* Keep mention suggestions above the composer in both desktop and mobile layouts. */
 .inwrap{isolation:isolate}
 .mention-picker{z-index:80}
@@ -846,7 +851,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.a5fe149a208e5a40">DEV BUILD 2027.01.02.a5fe149a208e5a40</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.255c490f8a73c9f7">DEV BUILD 2027.01.02.255c490f8a73c9f7</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -1205,7 +1210,7 @@ function loadEdit(rec,target,thread){
   btnOn=!!bs.length;btnState=btnOn?bs:[newBtn()];
   msg.append(fragFromText(rec.content||''));stateToForm();renderEmbTabs();renderBtnRows();
   editing={rec,target,thread};$('editbar').hidden=false;
-  if(embedOn)showPanel('emb');else showPanel('btn');
+  if(embedOn)showPanel('emb');else if(btnOn)showPanel('btn');else hidePanels();
 }
 async function saveEdit(m){
   const {rec,target,thread}=editing,c=$('count'),say=t=>{c.hidden=false;c.textContent=t};
@@ -2992,7 +2997,7 @@ $('impfile').onchange=async e=>{
   const contentIntentEnabled=true;
   if(!feed||!view||!button||!messages)return;
 
-  const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set();
+  const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set(),pollRefreshTimers=new Map();
   function cacheAuthor(author){
     if(!author||!author.id)return;
     const cached=users.get(author.id);
@@ -3132,7 +3137,7 @@ $('impfile').onchange=async e=>{
   }
   function attachWebhookActions(row,m){
     const webhook=selected(),url=webhook&&webhook.url||'',match=/\/webhooks\/(\d+)\/([^/?#]+)/.exec(url);
-    if(!m.webhook_id||!match||match[1]!==m.webhook_id||typeof openSheet!=='function')return;
+    if(m.deleted||!m.webhook_id||!match||match[1]!==m.webhook_id||typeof openSheet!=='function')return;
     const endpoint=url.replace(/\/+$/,'');
     const cached=Array.isArray(msgDB)?msgDB.find(item=>item.id===m.id):null;
     const flash=text=>{
@@ -3189,7 +3194,7 @@ $('impfile').onchange=async e=>{
     ['touchend','touchcancel'].forEach(type=>row.addEventListener(type,cancelHold,{passive:true}));
   }
   function renderOne(m,previous){
-    const author=m.author||{},member=memberFor(m),role=roleFor(m),roleName=role&&role.name&&role.id!==activeGuild?role.name:'';
+    const author=m.author||{},member=memberFor(m),role=roleFor(m);
     const name=(member&&member.nick)||author.global_name||author.username||author.name||'Unknown user';
     const stamp=tsOf(m),key=authorKey(m),cont=!!(previous&&previous.key===key&&stamp-previous.ts<7*60000&&sameDay(previous.ts,stamp));
     const row=el('article',{class:'msg chat-message'+(cont?' cont':'')+(m.deleted?' deleted':'')});
@@ -3201,7 +3206,6 @@ $('impfile').onchange=async e=>{
       const head=el('div',{class:'hd'}),nm=el('span',{class:'nm',text:name});
       const color=roleColor(role);if(color)nm.style.color=color;
       head.append(nm);
-      if(roleName){const rb=badge('ROLE · '+roleName,'role');rb.title='Role: '+roleName;if(color){rb.style.backgroundColor=color+'22';rb.style.color=color}head.append(rb)}
       const serverTag=serverTagFor(m);
       if(serverTag){
         const tag=badge(serverTag.tag,'server-tag');tag.title='Server tag';
@@ -3218,17 +3222,14 @@ $('impfile').onchange=async e=>{
       if(m.edited_timestamp)head.append(el('span',{class:'edited',text:'(edited)'}));
       col.append(head);
     }else if(m.edited_timestamp)col.append(el('span',{class:'edited',text:'(edited)'}));
-    if(m.deleted){
-      col.append(el('div',{class:'chat-deleted'},el('span',{text:'This message was deleted.'}),el('span',{class:'chat-deleted-time',text:m.deletedAt?' '+new Date(m.deletedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''})));
-    }else{
-      if(m.content){const body=el('div',{class:'body'});renderBody(body,m.content);col.append(body)}
-      else if(!((m.attachments||[]).length||(m.embeds||[]).length||(m.components||[]).length||m.poll))col.append(el('div',{class:'chat-empty-content',text:contentIntentEnabled?'[No text content]':'[Message content unavailable — enable Message Content intent]'}));
-      (m.attachments||[]).forEach(a=>appendAttachment(col,a));
-      (m.embeds||[]).forEach(e=>{try{col.append(buildEmbed(e))}catch(err){}});
-      if(m.components&&m.components.length)appendComponents(col,m.components);
-      if(m.poll){try{col.append(buildPoll(m.poll))}catch(err){}}
-      (m.stickers||[]).forEach(s=>{if(s.name)col.append(el('div',{class:'chat-sticker',text:'Sticker: '+s.name}))});
-    }
+    if(m.deleted)col.append(el('span',{class:'chat-deleted',text:'(deleted)'}));
+    if(m.content){const body=el('div',{class:'body'});renderBody(body,m.content);col.append(body)}
+    else if(!m.deleted&&!((m.attachments||[]).length||(m.embeds||[]).length||(m.components||[]).length||m.poll))col.append(el('div',{class:'chat-empty-content',text:contentIntentEnabled?'[No text content]':'[Message content unavailable — enable Message Content intent]'}));
+    (m.attachments||[]).forEach(a=>appendAttachment(col,a));
+    (m.embeds||[]).forEach(e=>{try{col.append(buildEmbed(e))}catch(err){}});
+    if(m.components&&m.components.length)appendComponents(col,m.components);
+    if(m.poll){try{col.append(buildPoll(m.poll))}catch(err){}}
+    (m.stickers||[]).forEach(s=>{if(s.name)col.append(el('div',{class:'chat-sticker',text:'Sticker: '+s.name}))});
     row.append(col);
     attachWebhookActions(row,m);
     return{row,key,ts:stamp};
@@ -3336,7 +3337,8 @@ $('impfile').onchange=async e=>{
     Object.entries(pullIndicators).forEach(([edge,indicator])=>{
       if(!indicator)return;
       const active=pullActive&&pullEdge===edge;
-      indicator.style.height=(active?Math.min(pullDistance,PULL_REFRESH_THRESHOLD):0)+'px';
+      const visible=pullRefreshing&&pullEdge===edge;
+      indicator.style.height=(visible?44:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
       indicator.textContent=pullRefreshing?'Refreshing…':pullDistance>=PULL_REFRESH_THRESHOLD?'Release to refresh':edge==='bottom'?'Pull up to refresh':'Pull down to refresh';
       indicator.classList.toggle('ready',active&&pullDistance>=PULL_REFRESH_THRESHOLD);
       indicator.classList.toggle('refreshing',pullRefreshing&&pullEdge===edge);
@@ -3382,6 +3384,16 @@ $('impfile').onchange=async e=>{
   });
   window.addEventListener('whsender:message-create',e=>mergeMessage(e.detail));
   window.addEventListener('whsender:message-update',e=>mergeMessage(e.detail));
+  window.addEventListener('whsender:poll-vote',e=>{
+    const d=e.detail||{},channelId=d.channel_id,messageId=d.message_id,record=records.get(messageId);
+    if(channelId!==activeChannel||!messageId||!record||!record.poll)return;
+    const pending=pollRefreshTimers.get(messageId);if(pending)clearTimeout(pending);
+    pollRefreshTimers.set(messageId,setTimeout(async()=>{
+      pollRefreshTimers.delete(messageId);
+      if(channelId!==activeChannel)return;
+      try{mergeMessage(await api('/channels/'+channelId+'/messages/'+messageId,auth,{operation:'Refresh poll results'}))}catch(e){}
+    },180));
+  });
   window.addEventListener('whsender:message-delete',e=>{const d=e.detail||{};if(d.channel_id===activeChannel)applyDelete(d.id)});
   window.addEventListener('whsender:message-delete-bulk',e=>{const d=e.detail||{};if(d.channel_id===activeChannel)(d.ids||[]).forEach(applyDelete)});
   window.addEventListener('whsender:guild-data',e=>{
@@ -3414,7 +3426,7 @@ $('impfile').onchange=async e=>{
   });
   const composer=$('message'),mentionPicker=$('mentionPicker');
   let mentionRequestId=0;
-  function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren()}}
+  function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren();const box=mentionPicker.closest('.box');if(box)box.classList.remove('mention-open')}}
   function paintMentionPicker(){
     if(!mentionPicker)return;
     mentionPicker.replaceChildren();
@@ -3423,6 +3435,7 @@ $('impfile').onchange=async e=>{
       option.addEventListener('mousedown',e=>e.preventDefault());option.addEventListener('click',()=>insertMention(item));mentionPicker.append(option);
     });
     mentionPicker.hidden=!mentionItems.length;
+    const box=mentionPicker.closest('.box');if(box)box.classList.toggle('mention-open',!mentionPicker.hidden);
   }
   function insertMention(item){
     if(!mentionRange||!composer)return;
@@ -3480,7 +3493,7 @@ $('impfile').onchange=async e=>{
       .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));
     const local=[...peopleById.values(),...roles].slice(0,8);
     mentionItems=local;mentionIndex=0;paintMentionPicker();
-    if(query.length>=1&&activeGuild){
+    if(activeGuild){
       try{
         const found=await api('/guilds/'+activeGuild+'/members/search?query='+encodeURIComponent(query)+'&limit=8',auth);
         if(requestId!==mentionRequestId)return;
@@ -3628,6 +3641,8 @@ $('impfile').onchange=async e=>{
             if(m.channel_id===channelInput.value.trim())renderLiveMessage(m);
           }else if(packet.t==='MESSAGE_UPDATE'){
             emit('whsender:message-update',packet.d||{});
+          }else if(packet.t==='MESSAGE_POLL_VOTE_ADD'||packet.t==='MESSAGE_POLL_VOTE_REMOVE'){
+            emit('whsender:poll-vote',packet.d||{});
           }else if(packet.t==='MESSAGE_DELETE'){
             emit('whsender:message-delete',packet.d||{});
           }else if(packet.t==='MESSAGE_DELETE_BULK'){

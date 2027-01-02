@@ -229,7 +229,11 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#botChannelsList')).toContainText('Webhook available · none found');
   await page.locator('#botChannelsList').getByText('Create bot webhook').click();
   await expect(page.locator('#botChannelsStatus')).toContainText('Created a bot webhook');
-  await expect(page.locator('#whlist')).toContainText('Webhook Editor');
+  await expect(page.locator('#upsub')).toContainText('via Webhook Editor');
+  await page.locator('#botChannelsList').getByText('Hide').click();
+  await expect(page.locator('#botChannelsList')).toContainText('Hidden channels');
+  await page.locator('#botChannelsList').getByText('Unhide').click();
+  await expect(page.locator('#botChannelsList')).toContainText('# test-channel');
   await page.locator('#mSettings [data-close]').click();
   const connectedRequestCount = historyRequests;
   await page.locator('#chatMessages').evaluate(el => {

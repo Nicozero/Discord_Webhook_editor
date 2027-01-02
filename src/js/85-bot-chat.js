@@ -5,6 +5,16 @@
   if(!feed||!view||!button||!messages)return;
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set(),pollRefreshTimers=new Map();
+  const CHAT_CACHE_KEY='whsender_chat_cache_v1',CHAT_CACHE_LIMIT=8,CHAT_MESSAGE_LIMIT=100,CHAT_CACHE_TTL=7*86400000;
+  function readChatCache(channel){
+    try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}'),entry=all&&all[channel];if(!entry||!Array.isArray(entry.messages)||Date.now()-(Number(entry.updatedAt)||0)>CHAT_CACHE_TTL)return [];return entry.messages.filter(m=>m&&m.id&&m.channel_id===channel)}catch(e){return []}
+  }
+  function writeChatCache(){
+    if(!activeChannel||!records.size)return;
+    try{const all=JSON.parse(localStorage.getItem(CHAT_CACHE_KEY)||'{}');all[activeChannel]={updatedAt:Date.now(),messages:[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b)).slice(-CHAT_MESSAGE_LIMIT)};Object.keys(all).sort((a,b)=>(Number(all[b].updatedAt)||0)-(Number(all[a].updatedAt)||0)).slice(CHAT_CACHE_LIMIT).forEach(key=>delete all[key]);let value=JSON.stringify(all);while(value.length>1800000&&all[activeChannel].messages.length>20){all[activeChannel].messages=all[activeChannel].messages.slice(-Math.max(20,Math.floor(all[activeChannel].messages.length*.75)));value=JSON.stringify(all)}localStorage.setItem(CHAT_CACHE_KEY,value)}catch(e){if(typeof addActivity==='function')addActivity('Chat cache could not be saved','Browser storage is unavailable or full.','pending',{operation:'Persist chat history',channelId:activeChannel,causeName:e&&e.name||'Error',causeMessage:String(e&&e.message||'').slice(0,300)})}
+  }
+  function restoreChatCache(channel){const cached=readChatCache(channel);records.clear();deletedIds.clear();cached.forEach(m=>{cacheAuthor(m.author);records.set(m.id,m)});beforeId=cached.length?cached[0].id:'';canLoadOlder=cached.length>=50;hasLoadedHistory=!!cached.length;if(cached.length)renderMessages(false);return cached.length}
+
   function cacheAuthor(author){
     if(!author||!author.id)return;
     const cached=users.get(author.id);
@@ -262,21 +272,23 @@
     const next=Object.assign({},old,m);
     if(old.deleted||deletedIds.has(m.id))next.deleted=true;
     records.set(m.id,next);
+    writeChatCache();
     renderMessages(true);
   }
   function applyDelete(id){
     deletedIds.add(id);
     const old=records.get(id);if(!old)return;
-    old.deleted=true;old.deletedAt=Date.now();records.set(id,old);renderMessages(true);
+    old.deleted=true;old.deletedAt=Date.now();records.set(id,old);writeChatCache();renderMessages(true);
   }
   async function refreshHistory(){
     const w=selected(),channel=w&&w.channelId,guild=w&&w.guildId;
     if(!botReady()){say('Connect a bot token to load chat history. User-token sessions are not used for bot chat.');return}
     if(!channel||!snowflake.test(channel)){say('Select a webhook with a valid channel ID first.');return}
     const version=++generation;
-    if(activeChannel&&activeChannel!==channel){deletedIds.clear();hasLoadedHistory=false;}
-    if(activeChannel!==channel)hasLoadedHistory=false;
-    activeChannel=channel;activeGuild=guild||'';beforeId='';canLoadOlder=false;records.clear();messages.replaceChildren();
+    const channelChanged=activeChannel!==channel;
+    if(channelChanged){activeChannel=channel;activeGuild=guild||'';restoreChatCache(channel)}else if(guild)activeGuild=guild;
+    beforeId=records.size?[...records.values()].sort((a,b)=>tsOf(a)-tsOf(b))[0].id:'';canLoadOlder=records.size>=50;
+    if(!records.size)messages.replaceChildren();
     say('Loading the latest messages…');
     emit('whsender:chat-open',{channelId:channel,guildId:activeGuild});
     try{
@@ -287,10 +299,11 @@
       if(version!==generation)return;
       if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       beforeId=list.length?list[list.length-1].id:'';
       canLoadOlder=list.length===50;
       hasLoadedHistory=true;
+      writeChatCache();
       renderMessages(false);
       say(list.length?'Loaded '+list.length+' recent messages. Live updates are enabled when Gateway is connected.':'No messages returned. Check the bot has View Channel and Read Message History permissions.');
       if(activeGuild)enrichMembers(list,activeGuild,version);
@@ -307,6 +320,7 @@
       list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       if(list.length)beforeId=list[list.length-1].id;
       canLoadOlder=list.length===50;
+      writeChatCache();
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
       say(list.length?'Loaded '+list.length+' older messages.':'No older messages found.');
@@ -322,6 +336,7 @@
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
       list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      writeChatCache();
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
     }catch(e){if(version===generation)say(errMsg(e))}
@@ -341,11 +356,14 @@
   const pullIndicators={top:pullIndicator,bottom:$('chatPullRefreshBottom')};
   let pullEdge='auto';
   const paintPull=()=>{
+    const resisted=Math.min(56,pullDistance*.72);
+    messages.classList.toggle('pull-dragging',pullActive);
+    messages.style.transform=pullActive?(pullEdge==='top'?'translate3d(0,'+resisted+'px,0)':'translate3d(0,-'+resisted+'px,0)'):pullRefreshing?(pullEdge==='top'?'translate3d(0,48px,0)':'translate3d(0,-48px,0)'):'';
     Object.entries(pullIndicators).forEach(([edge,indicator])=>{
       if(!indicator)return;
       const active=pullActive&&pullEdge===edge;
       const visible=pullRefreshing&&pullEdge===edge;
-      indicator.style.height=(visible?48:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
+      indicator.style.height=(visible?48:active?resisted:0)+'px';
       const label=indicator.querySelector('.chat-pull-refresh-label');
       if(label)label.textContent=pullRefreshing?'Loading new messages…':active&&pullDistance>=PULL_REFRESH_THRESHOLD?'Release to load new messages':edge==='bottom'?'Pull up for new messages':'Pull down for new messages';
       indicator.classList.toggle('ready',active&&pullDistance>=PULL_REFRESH_THRESHOLD);
@@ -400,7 +418,7 @@
     pollRefreshTimers.set(messageId,setTimeout(async()=>{
       pollRefreshTimers.delete(messageId);
       if(channelId!==activeChannel)return;
-      try{mergeMessage(await api('/channels/'+channelId+'/messages/'+messageId,auth,{operation:'Refresh poll results'}))}catch(e){}
+      try{mergeMessage(await api('/channels/'+channelId+'/messages/'+messageId,auth,{operation:'Refresh poll results'}))}catch(e){if(typeof addActivity==='function')addActivity('Poll results refresh failed',errMsg(e),'bad',{operation:'Refresh poll results',channelId,messageId,httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null})}
     },180));
   });
   window.addEventListener('whsender:message-delete',e=>{const d=e.detail||{};if(d.channel_id===activeChannel)applyDelete(d.id)});

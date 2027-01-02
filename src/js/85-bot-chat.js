@@ -218,6 +218,24 @@
       if(typeof addActivity==='function')addActivity('Reply failed','Could not reach Discord.','bad',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id,causeName:error&&error.name||'Error'});
     }finally{if(sendButton)sendButton.disabled=false}
   }
+  function appendReplyReference(col,message){
+    const reference=message.message_reference;
+    if(!reference||!reference.message_id)return;
+    const original=message.referenced_message||records.get(reference.message_id)||null;
+    const author=original&&original.author||{},member=original?memberFor(original):null;
+    const name=original?((member&&member.nick)||author.global_name||author.username||'Unknown user'):'Original message';
+    const snippet=original?(String(original.content||'').replace(/\\s+/g,' ').slice(0,120)||'[Attachment or embed]'):'Message unavailable';
+    const preview=el('button',{type:'button',class:'chat-reply-reference'});
+    preview.append(el('span',{class:'chat-reply-reference-author',text:name}),el('span',{class:'chat-reply-reference-text',text:snippet}));
+    preview.addEventListener('click',()=>{
+      const target=messages.querySelector('.chat-message[data-message-id="'+reference.message_id+'"]');
+      if(!target)return;
+      target.scrollIntoView({block:'center',behavior:'smooth'});
+      target.classList.add('reply-target-highlight');
+      setTimeout(()=>target.classList.remove('reply-target-highlight'),1400);
+    });
+    col.append(preview);
+  }
   function attachReplyAction(row,m){
     if(m.deleted)return;
     const webhook=selected(),url=webhook&&webhook.url||'',match=/webhooks\/(\d+)\//.exec(url);
@@ -323,6 +341,7 @@
       if(m.edited_timestamp)head.append(el('span',{class:'edited',text:'(edited)'}));
       col.append(head);
     }else if(m.edited_timestamp)col.append(el('span',{class:'edited',text:'(edited)'}));
+    appendReplyReference(col,m);
     if(m.deleted)col.append(el('span',{class:'chat-deleted',text:'(deleted)'}));
     if(m.content){const body=el('div',{class:'body'});renderBody(body,m.content);col.append(body)}
     else if(!m.deleted&&!((m.attachments||[]).length||(m.embeds||[]).length||(m.components||[]).length||m.poll))col.append(el('div',{class:'chat-empty-content',text:contentIntentEnabled?'[No text content]':'[Message content unavailable — enable Message Content intent]'}));

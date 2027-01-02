@@ -507,7 +507,7 @@
       if(!webhook||!webhook.id||!webhook.token)throw new Error('Discord did not return a usable webhook token.');
       const url='https://discord.com/api/webhooks/'+webhook.id+'/'+webhook.token;
       store.webhooks.push({url,channelId:channel.id,guildId:group.id,whName:webhook.name||'Webhook Editor',channelName:channel.name,guildName:group.name});
-      save();if(typeof renderAll==='function')renderAll();
+      save();if(typeof renderRail==='function')renderRail();if(typeof renderChans==='function')renderChans();
       if(typeof addActivity==='function')addActivity('Bot webhook added to channel','# '+channel.name+' · '+group.name,'ok',{channelId:channel.id,guildId:group.id,webhookId:webhook.id});
       if(channelStatus)channelStatus.textContent='Created a bot webhook in #'+channel.name+'. It is now selected.';
       renderBotChannels();

@@ -217,7 +217,12 @@ function askDelete(row,go){
 function openSheet(row){
   const a=row._act||{},l=$('sheetlist');l.innerHTML='';
   const item=(label,action,cls='sitem')=>l.append(el('button',{class:cls,text:label,onclick:()=>{closeM('mSheet');action()}}));
-  if(a.reply)item('↩  Reply',a.reply);
+  if(a.replyBot||a.replyWebhook){
+    const choices=el('div',{class:'chat-reply-sender-row'});
+    const bot=el('button',{class:'sitem chat-reply-sender-option',text:'↩  Reply as Bot',onclick:()=>{closeM('mSheet');a.replyBot()}});
+    const webhook=el('button',{class:'sitem chat-reply-sender-option',text:'↩  Reply as Webhook',onclick:()=>{closeM('mSheet');a.replyWebhook()}});
+    choices.append(bot,webhook);l.append(choices);
+  }else if(a.reply)item('↩  Reply',a.reply);
   if(a.edit)item('✎  Edit Message',a.edit);
   if(a.copy)item('📋  Copy Text',()=>{try{navigator.clipboard.writeText(a.copy())}catch(e){}});
   if(a.refresh)item('↻  Refresh from Discord',a.refresh);

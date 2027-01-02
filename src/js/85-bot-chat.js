@@ -24,6 +24,10 @@
     users.set(author.id,value);
   }
   let replyTarget=null;
+  const QUICK_REPLY_KEY='whsender_quick_reply_sender_v1';
+  let quickReplyDefault='bot';
+  try{const saved=localStorage.getItem(QUICK_REPLY_KEY);if(saved==='webhook'||saved==='bot')quickReplyDefault=saved}catch(e){}
+  const quickReplySender=()=>quickReplyDefault;
   let opened=true,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
   let hasLoadedHistory=false,refreshingLatest=false,lastScrollTop=0,liveConnected=false,pullStartY=0,pullStartScrollTop=0,pullDistance=0,pullActive=false,pullRefreshing=false,mentionTimer=0,mentionRange=null,mentionItems=[],mentionIndex=0;
   const snowflake=/^\d{17,20}$/;
@@ -170,12 +174,14 @@
     if(!primary||primary.identity_enabled!==true||!primary.identity_guild_id||!primary.tag)return null;
     return primary;
   }
-  function beginReply(message){
-    if(!botReady()||!activeChannel)return;
+  function beginReply(message,sender=quickReplySender()){
+    if(!message||!message.id||!activeChannel)return;
+    sender=sender==='webhook'?'webhook':'bot';
     const author=message.author||{},member=memberFor(message);
-    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\s+/g,' ').slice(0,120)};
-    const bar=$('chatReplyBar'),label=$('chatReplyLabel');
-    if(bar&&label){label.textContent='Replying to '+replyTarget.author+' · '+replyTarget.preview;bar.hidden=false}
+    replyTarget={id:message.id,channelId:message.channel_id||activeChannel,guildId:message.guild_id||activeGuild,sender,author:(member&&member.nick)||author.global_name||author.username||'Unknown user',preview:String(message.content||'[Message]').replace(/\s+/g,' ').slice(0,120)};
+    const bar=$('chatReplyBar'),label=$('chatReplyLabel'),status=$('chatReplyStatus');
+    if(bar&&label){label.textContent='Replying as '+(sender==='webhook'?'Webhook':'Bot')+' to '+replyTarget.author+' · '+replyTarget.preview;bar.hidden=false}
+    if(status)status.textContent='';
     const sendButton=$('send');if(sendButton)sendButton.onclick=sendReply;
     if(composer)composer.focus({preventScroll:true});
   }
@@ -186,7 +192,7 @@
     const sendButton=$('send');if(sendButton)sendButton.onclick=()=>send();
   }
   async function sendReply(){
-    if(!replyTarget||!botReady()||!activeChannel)return;
+    if(!replyTarget||!activeChannel)return;
     if(replyTarget.channelId!==activeChannel){clearReply();return}
     const draft=currentMsg(),content=(draft.content||'').trim(),status=$('chatReplyStatus');
     if(!content){if(status)status.textContent='Write a message before sending.';return}
@@ -194,28 +200,51 @@
       if(status)status.textContent='Replies currently support text only. Remove attachments, embeds, buttons or polls first.';
       return;
     }
-    const target={...replyTarget},sendButton=$('send');
+    const target={...replyTarget},sendButton=$('send'),isWebhook=target.sender==='webhook';
+    const webhook=isWebhook?selected():null;
+    if(isWebhook&&(!webhook||!webhook.url||webhook.channelId!==target.channelId)){
+      if(status)status.textContent='Select a webhook for this channel before sending a Webhook reply.';
+      return;
+    }
+    if(!isWebhook&&!botReady()){
+      if(status)status.textContent='Connect a bot token before sending a Bot reply.';
+      return;
+    }
     if(sendButton)sendButton.disabled=true;
     if(status)status.textContent='Sending reply…';
+    const operation=isWebhook?'Create webhook quote reply':'Create Discord message reply';
     try{
-      const response=await fetch(BOT_REST_PROXY+'/api/v10/channels/'+encodeURIComponent(activeChannel)+'/messages',{
-        method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},
-        body:JSON.stringify({content,message_reference:{message_id:target.id,fail_if_not_exists:true},allowed_mentions:{parse:['users','roles']}})
-      });
+      let response;
+      if(isWebhook){
+        const jump='https://discord.com/channels/'+(target.guildId||'@me')+'/'+target.channelId+'/'+target.id;
+        const header='↪ **'+target.author+'** · [Jump to message]('+jump+')\n';
+        const room=Math.max(0,2000-header.length-content.length-5);
+        const quote=(target.preview||'[Message]').slice(0,Math.min(120,room));
+        const quoted=quote?'> '+quote+'\n\n':'';
+        const webhookContent=header+quoted+content;
+        if(webhookContent.length>2000){if(status)status.textContent='This message is too long for a quoted Webhook reply. Shorten it or use Bot reply.';return}
+        const endpoint=webhook.url+(webhook.url.includes('?')?'&':'?')+'wait=true';
+        response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:webhookContent,allowed_mentions:{parse:[]}})});
+      }else{
+        response=await fetch(BOT_REST_PROXY+'/api/v10/channels/'+encodeURIComponent(activeChannel)+'/messages',{
+          method:'POST',headers:{Authorization:auth,'Content-Type':'application/json'},
+          body:JSON.stringify({content,message_reference:{message_id:target.id,fail_if_not_exists:true},allowed_mentions:{parse:['users','roles']}})
+        });
+      }
       const raw=await response.text();let result=null;try{result=raw?JSON.parse(raw):null}catch(e){}
       if(!response.ok){
         const message=result&&result.message||('Discord returned HTTP '+response.status);
         if(status)status.textContent=message;
-        if(typeof addActivity==='function')addActivity('Reply failed',message,'bad',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id,httpStatus:response.status,discordCode:result&&result.code!==undefined?result.code:null});
+        if(typeof addActivity==='function')addActivity('Reply failed',message,'bad',{operation,channelId:activeChannel,messageId:target.id,httpStatus:response.status,discordCode:result&&result.code!==undefined?result.code:null});
         return;
       }
       if(result&&result.id)mergeMessage(result);
       composer.innerHTML='';clearReply();
       if(typeof updatePreview==='function')updatePreview();
-      if(typeof addActivity==='function')addActivity('Reply sent','Discord accepted the reply.','ok',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id});
+      if(typeof addActivity==='function')addActivity('Reply sent',isWebhook?'Discord accepted the quoted Webhook reply.':'Discord accepted the native reply.','ok',{operation,channelId:activeChannel,messageId:target.id});
     }catch(error){
       if(status)status.textContent='Could not reach Discord. Your message is still in the composer.';
-      if(typeof addActivity==='function')addActivity('Reply failed','Could not reach Discord.','bad',{operation:'Create Discord message reply',channelId:activeChannel,messageId:target.id,causeName:error&&error.name||'Error'});
+      if(typeof addActivity==='function')addActivity('Reply failed','Could not reach Discord.','bad',{operation,channelId:activeChannel,messageId:target.id,causeName:error&&error.name||'Error'});
     }finally{if(sendButton)sendButton.disabled=false}
   }
   function appendReplyReference(col,message){
@@ -236,20 +265,40 @@
     });
     col.append(preview);
   }
+  function attachQuickReplyInteractions(row,m){
+    row.tabIndex=0;row.setAttribute('aria-keyshortcuts','R');
+    row.addEventListener('keydown',event=>{
+      if(event.key.toLowerCase()!=='r'||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.isComposing||event.target!==row)return;
+      event.preventDefault();beginReply(m,quickReplySender());
+    });
+    let tracking=false,startX=0,startY=0;
+    row.addEventListener('touchstart',event=>{
+      if(!event.touches||event.touches.length!==1)return;
+      const target=event.target;
+      if(target&&target.closest&&target.closest('button,a,input,textarea,video,audio,[contenteditable="true"]'))return;
+      startX=event.touches[0].clientX;startY=event.touches[0].clientY;tracking=true;row.classList.remove('quick-reply-swiping');
+    },{passive:true});
+    row.addEventListener('touchmove',event=>{
+      if(!tracking||!event.touches||!event.touches[0])return;
+      const dx=event.touches[0].clientX-startX,dy=event.touches[0].clientY-startY;
+      if(Math.abs(dy)>Math.abs(dx)*1.15&&Math.abs(dy)>12){tracking=false;row.classList.remove('quick-reply-swiping');return}
+      if(dx<-18&&Math.abs(dx)>Math.abs(dy)*1.25)row.classList.add('quick-reply-swiping');
+      if(dx<=-76&&Math.abs(dx)>Math.abs(dy)*1.4){tracking=false;row.classList.remove('quick-reply-swiping');row.classList.add('quick-reply-triggered');beginReply(m,quickReplySender());setTimeout(()=>row.classList.remove('quick-reply-triggered'),650)}
+    },{passive:true});
+    const finishSwipe=()=>{tracking=false;row.classList.remove('quick-reply-swiping')};
+    ['touchend','touchcancel'].forEach(type=>row.addEventListener(type,finishSwipe,{passive:true}));
+  }
   function attachReplyAction(row,m){
     if(m.deleted)return;
     const webhook=selected(),url=webhook&&webhook.url||'',match=/webhooks\/(\d+)\//.exec(url);
     const canManage=!!(m.webhook_id&&match&&match[1]===m.webhook_id&&typeof openSheet==='function');
-    const actions={reply:()=>beginReply(m),copy:()=>m.content||''};
+    const actions={reply:()=>beginReply(m,quickReplySender()),replyBot:()=>beginReply(m,'bot'),replyWebhook:()=>beginReply(m,'webhook'),copy:()=>m.content||''};
+    attachQuickReplyInteractions(row,m);
     if(canManage){row._replyActions=actions;return}
     row._act=actions;
     row.addEventListener('contextmenu',event=>{event.preventDefault();if(row._act)openSheet(row)});
     let holdTimer=0,holdX=0,holdY=0;
-    row.addEventListener('touchstart',event=>{
-      if(!row._act||!event.touches||!event.touches[0])return;
-      holdX=event.touches[0].clientX;holdY=event.touches[0].clientY;
-      holdTimer=setTimeout(()=>{holdTimer=0;if(row.isConnected&&row._act)openSheet(row)},500);
-    },{passive:true});
+    row.addEventListener('touchstart',event=>{if(!row._act||!event.touches||!event.touches[0])return;holdX=event.touches[0].clientX;holdY=event.touches[0].clientY;holdTimer=setTimeout(()=>{holdTimer=0;if(row.isConnected&&row._act)openSheet(row)},500)},{passive:true});
     const cancelHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0}};
     row.addEventListener('touchmove',event=>{const point=event.touches&&event.touches[0];if(point&&(Math.abs(point.clientX-holdX)>12||Math.abs(point.clientY-holdY)>12))cancelHold()},{passive:true});
     ['touchend','touchcancel'].forEach(type=>row.addEventListener(type,cancelHold,{passive:true}));
@@ -562,6 +611,8 @@
   });
   const autoLive=$('chatLiveAutoConnect');
   if(autoLive){autoLive.checked=store.chatLiveAutoConnect===true;autoLive.addEventListener('change',()=>emit('whsender:live-auto-connect',{enabled:autoLive.checked}))}
+  const quickReplySetting=$('chatQuickReplyDefault');
+  if(quickReplySetting){quickReplySetting.value=quickReplyDefault;quickReplySetting.addEventListener('change',()=>{quickReplyDefault=quickReplySetting.value==='webhook'?'webhook':'bot';try{localStorage.setItem(QUICK_REPLY_KEY,quickReplyDefault)}catch(e){}})}
   const channelLoadButton=$('botChannelsLoad'),channelStatus=$('botChannelsStatus'),channelList=$('botChannelsList');
   let botChannelGroups=[];
   const hiddenChannelIds=()=>new Set(Array.isArray(store.hiddenChatChannels)?store.hiddenChatChannels:[]);

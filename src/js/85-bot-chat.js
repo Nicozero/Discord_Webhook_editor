@@ -451,6 +451,8 @@
     button.title=liveConnected?'Live chat connected':connecting?'Connecting to Discord Gateway…':'Live chat disconnected';
     button.setAttribute('aria-label',button.title);
   });
+  const autoLive=$('chatLiveAutoConnect');
+  if(autoLive){autoLive.checked=store.chatLiveAutoConnect===true;autoLive.addEventListener('change',()=>emit('whsender:live-auto-connect',{enabled:autoLive.checked}))}
   const composer=$('message'),mentionPicker=$('mentionPicker');
   let mentionRequestId=0;
   function closeMentionPicker(){if(mentionTimer)clearTimeout(mentionTimer);mentionTimer=0;mentionRequestId++;mentionRange=null;mentionItems=[];if(mentionPicker){mentionPicker.hidden=true;mentionPicker.replaceChildren();const box=mentionPicker.closest('.box');if(box)box.classList.remove('mention-open')}}

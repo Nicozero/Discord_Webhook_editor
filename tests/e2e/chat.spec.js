@@ -271,6 +271,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   const historical = page.locator('#chatMessages .chat-message').filter({ hasText: 'Historical message' });
   await expect(page.locator('#chatMessages .chat-message .nm').first()).toHaveText('Role Nick');
   await expect(historical.locator('.body .mention').nth(0)).toHaveText('@Role Nick');
+  await expect(historical.locator('.body .mention').nth(0)).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await expect(historical.locator('.body .mention-avatar').first()).toHaveCount(1);
   await expect(historical.locator('.body .mention').nth(1)).toHaveText('@Admin');
   await expect.poll(() => userLookupRequests).toBeGreaterThan(0);
   await expect(page.locator('#chatMessages .server-tag').first()).toHaveText('DISC');

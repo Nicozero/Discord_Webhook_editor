@@ -846,7 +846,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.c18df63a29829286">DEV BUILD 2027.01.02.c18df63a29829286</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.77511034e05db070">DEV BUILD 2027.01.02.77511034e05db070</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3320,7 +3320,7 @@ $('impfile').onchange=async e=>{
   });
   const PULL_REFRESH_THRESHOLD=72;
   const pullIndicators={top:pullIndicator,bottom:$('chatPullRefreshBottom')};
-  let pullEdge='top';
+  let pullEdge='auto';
   const paintPull=()=>{
     Object.entries(pullIndicators).forEach(([edge,indicator])=>{
       if(!indicator)return;
@@ -3335,17 +3335,18 @@ $('impfile').onchange=async e=>{
   const atBottom=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<=2;
   messages.addEventListener('touchstart',e=>{
     if(refreshingLatest||!e.touches||!e.touches[0])return;
-    if(atBottom()){pullEdge='bottom';}
-    else if(atTop()){pullEdge='top';}
-    else return;
+    const top=atTop(),bottom=atBottom();
+    if(!top&&!bottom)return;
+    pullEdge=top&&bottom?'auto':top?'top':'bottom';
     pullStartY=e.touches[0].clientY;pullDistance=0;pullActive=true;paintPull();
   },{passive:true});
   messages.addEventListener('touchmove',e=>{
     if(!pullActive||!e.touches||!e.touches[0])return;
+    const delta=e.touches[0].clientY-pullStartY;
+    if(pullEdge==='auto'&&delta!==0)pullEdge=delta>0?'top':'bottom';
     if((pullEdge==='top'&&!atTop())||(pullEdge==='bottom'&&!atBottom())){
       pullActive=false;pullDistance=0;paintPull();return;
     }
-    const delta=e.touches[0].clientY-pullStartY;
     pullDistance=Math.max(0,pullEdge==='top'?delta:-delta);
     if(pullDistance>0)e.preventDefault();
     paintPull();

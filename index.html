@@ -846,7 +846,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.3081ba90b8bfe1a8">DEV BUILD 2027.01.02.3081ba90b8bfe1a8</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.95faa3a6a1e96724">DEV BUILD 2027.01.02.95faa3a6a1e96724</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3036,16 +3036,21 @@ $('impfile').onchange=async e=>{
     try{members.set(key,await api('/guilds/'+guildId+'/members/'+userId,auth))}
     catch(e){members.set(key,null)}
   }
-  const userLookups=new Set();
+  const userLookupPromises=new Map(),userLookupDone=new Set();
   async function ensureUser(userId){
     if(!userId||!botReady())return;
     const cached=users.get(userId);
-    if(cached&&cached.primary_guild||userLookups.has(userId))return;
-    userLookups.add(userId);
-    try{
-      const user=await api('/users/'+userId,auth);
-      if(user&&user.id)users.set(userId,user);
-    }catch(e){}
+    if(cached&&cached.primary_guild||userLookupDone.has(userId))return;
+    if(userLookupPromises.has(userId))return userLookupPromises.get(userId);
+    const task=(async()=>{
+      try{
+        const user=await api('/users/'+userId,auth);
+        if(user&&user.id){users.set(userId,user);userLookupDone.add(userId)}
+      }catch(e){}
+      finally{userLookupPromises.delete(userId)}
+    })();
+    userLookupPromises.set(userId,task);
+    return task;
   }
   async function enrichMembers(list,guildId,version){
     if(!botReady())return;

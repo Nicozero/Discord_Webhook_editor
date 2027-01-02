@@ -103,6 +103,33 @@ try {
   assert.equal(calls.length, 5);
   assert.equal(calls[4].url, "https://discord.com/api/v10/guilds/12345678901234567/members/search?query=alice&limit=8");
   assert.equal(calls[4].init.headers.get("Authorization"), token);
+  const channelListResponse = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/guilds/12345678901234567/channels",
+    { headers: { Origin: origin, Authorization: token } },
+  ));
+  assert.equal(channelListResponse.status, 200);
+  assert.equal(calls.length, 6);
+  assert.equal(calls[5].url, "https://discord.com/api/v10/guilds/12345678901234567/channels");
+
+  const webhookListResponse = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/guilds/12345678901234567/webhooks",
+    { headers: { Origin: origin, Authorization: token } },
+  ));
+  assert.equal(webhookListResponse.status, 200);
+  assert.equal(calls.length, 7);
+  assert.equal(calls[6].url, "https://discord.com/api/v10/guilds/12345678901234567/webhooks");
+
+  const webhookPayload = JSON.stringify({ name: "Webhook Editor" });
+  const createWebhookResponse = await worker.fetch(new Request(
+    "https://proxy.example.workers.dev/api/v10/channels/12345678901234567/webhooks",
+    { method: "POST", headers: { Origin: origin, Authorization: token, "Content-Type": "application/json" }, body: webhookPayload },
+  ));
+  assert.equal(createWebhookResponse.status, 200);
+  assert.equal(calls.length, 8);
+  assert.equal(calls[7].url, "https://discord.com/api/v10/channels/12345678901234567/webhooks");
+  assert.equal(calls[7].init.method, "POST");
+  assert.equal(await new Response(calls[7].init.body).text(), webhookPayload);
+
   console.log("Worker proxy tests passed.");
 } finally {
   globalThis.fetch = originalFetch;

@@ -445,7 +445,7 @@
     if(!caret.collapsed)return closeMentionPicker();
     const prefix=caret.cloneRange();prefix.selectNodeContents(composer);
     try{prefix.setEnd(caret.startContainer,caret.startOffset)}catch(e){return closeMentionPicker()}
-    const before=prefix.toString(),match=/@([\\p{L}\\p{N}_ .-]{0,32})$/u.exec(before);
+    const before=prefix.toString(),match=/@([\p{L}\p{N}_ .-]{0,32})$/u.exec(before);
     if(!match)return closeMentionPicker();
     const startOffset=before.length-match[0].length,walker=document.createTreeWalker(composer,NodeFilter.SHOW_TEXT);
     let node,remaining=startOffset,startNode=null,startNodeOffset=0;

@@ -111,6 +111,8 @@
             if(m.channel_id===channelInput.value.trim())renderLiveMessage(m);
           }else if(packet.t==='MESSAGE_UPDATE'){
             emit('whsender:message-update',packet.d||{});
+          }else if(packet.t==='MESSAGE_POLL_VOTE_ADD'||packet.t==='MESSAGE_POLL_VOTE_REMOVE'){
+            emit('whsender:poll-vote',packet.d||{});
           }else if(packet.t==='MESSAGE_DELETE'){
             emit('whsender:message-delete',packet.d||{});
           }else if(packet.t==='MESSAGE_DELETE_BULK'){

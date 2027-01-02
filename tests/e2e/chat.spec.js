@@ -263,7 +263,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await page.evaluate(({ channelId, messageId }) => {
     window.__emitGateway('MESSAGE_DELETE', { id: messageId, channel_id: channelId, guild_id: '123456789012345678' });
   }, { channelId, messageId: history[0].id });
-  await expect(page.locator('#chatMessages .chat-deleted')).toHaveText(/This message was deleted/);
+  await expect(page.locator('#chatMessages .chat-deleted')).toHaveText('(deleted)');
 
   await page.locator('#chatMessages').evaluate(el => {
     el.style.height = '240px';

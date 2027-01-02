@@ -179,24 +179,24 @@
         save.disabled=true;status.textContent='Saving…';
         try{
           const response=await fetch(endpoint+'/messages/'+m.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:textarea.value})});
-          if(!response.ok){status.textContent='Could not edit ('+response.status+').';save.disabled=false;return}
+          if(!response.ok){status.textContent='Could not edit ('+response.status+').';if(typeof addActivity==='function')addActivity('Chat message edit failed',status.textContent,'bad',{operation:'Edit webhook message',messageId:m.id,httpStatus:response.status});save.disabled=false;return}
           const updated=await response.json();editor.remove();if(body)body.hidden=false;mergeMessage(updated);
-        }catch(e){status.textContent='Could not reach Discord.';save.disabled=false}
+        }catch(e){status.textContent='Could not reach Discord.';if(typeof addActivity==='function')addActivity('Chat message edit failed',status.textContent,'bad',{operation:'Edit webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')});save.disabled=false}
       };
     };
     const del=async()=>{
       try{
         const response=await fetch(endpoint+'/messages/'+m.id,{method:'DELETE'});
         if(response.ok||response.status===204)applyDelete(m.id);
-        else flash('Could not delete the message ('+response.status+').');
-      }catch(e){flash('Could not reach Discord.')}
+        else{flash('Could not delete the message ('+response.status+').');if(typeof addActivity==='function')addActivity('Chat message delete failed','Discord returned HTTP '+response.status,'bad',{operation:'Delete webhook message',messageId:m.id,httpStatus:response.status})}
+      }catch(e){flash('Could not reach Discord.');if(typeof addActivity==='function')addActivity('Chat message delete failed','Could not reach Discord.','bad',{operation:'Delete webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')})}
     };
     const refresh=async()=>{
       try{
         const response=await fetch(endpoint+'/messages/'+m.id);
-        if(!response.ok){flash('Could not refresh the message ('+response.status+').');return}
+        if(!response.ok){flash('Could not refresh the message ('+response.status+').');if(typeof addActivity==='function')addActivity('Chat message refresh failed','Discord returned HTTP '+response.status,'bad',{operation:'Refresh webhook message',messageId:m.id,httpStatus:response.status});return}
         mergeMessage(await response.json());
-      }catch(e){flash('Could not reach Discord.')}
+      }catch(e){flash('Could not reach Discord.');if(typeof addActivity==='function')addActivity('Chat message refresh failed','Could not reach Discord.','bad',{operation:'Refresh webhook message',messageId:m.id,causeName:e&&e.name||'Error',causeMessage:redactDiagnosticText(e&&e.message||'')})}
     };
     row._act={edit,del,copy:()=>m.content||'',refresh};
     row.addEventListener('contextmenu',event=>{event.preventDefault();if(row._act)openSheet(row)});

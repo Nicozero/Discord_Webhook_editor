@@ -446,6 +446,9 @@
   window.addEventListener('whsender:guild-member-remove',e=>{
     const d=e.detail||{},user=d.user||{};if(d.guild_id&&user.id)members.delete(d.guild_id+':'+user.id);renderMessages(true);
   });
+  window.addEventListener('whsender:presence-update',e=>{
+    const d=e.detail||{},user=d.user||{};if(!user.id)return;presenceByUser.set(user.id,d);renderMessages(true);
+  });
   window.addEventListener('whsender:gateway-status',e=>{
     const d=e.detail||{};liveConnected=!!d.connected;const connecting=!!d.connecting&&!liveConnected;userDownIntent=false;
     button.classList.toggle('live-connected',liveConnected);

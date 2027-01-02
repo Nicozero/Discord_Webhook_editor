@@ -583,8 +583,15 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatbtn{flex:none;min-width:52px;font-size:11px;font-weight:800;letter-spacing:.04em;position:relative;padding-right:17px}#chatbtn::after{content:"";position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#ed4245;box-shadow:0 0 0 2px var(--panel)}#chatbtn.live-connecting::after{background:#faa61a}#chatbtn.live-connected::after{background:#3ba55c}#chatbtn.on{background:var(--blurple);color:#fff}
 #feed.chat-mode #empty,#feed.chat-mode #log{display:none!important}
 #chatView{display:none;position:relative;flex:1;min-height:0;min-width:0;flex-direction:column;overflow:hidden}
-.chat-pull-refresh{height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;font-weight:600;transition:height .18s cubic-bezier(.2,.8,.2,1)}
+.chat-pull-refresh{height:0;flex:none;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;color:var(--muted);font-size:12px;font-weight:600;transition:height .28s cubic-bezier(.22,1,.36,1);will-change:height}
+.chat-pull-refresh-pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:36px;margin-top:6px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);box-shadow:0 3px 12px rgba(0,0,0,.16);opacity:0;transform:translateY(-8px) scale(.94);transition:opacity .16s ease,transform .24s cubic-bezier(.22,1,.36,1);white-space:nowrap}
+.chat-pull-refresh-icon{position:relative;display:block;width:15px;height:15px;flex:none;border:1.8px solid currentColor;border-radius:50%;opacity:.9}
+.chat-pull-refresh-icon::before{content:"";position:absolute;left:1px;top:-2px;width:5px;height:5px;border-top:1.8px solid currentColor;border-left:1.8px solid currentColor;transform:rotate(-12deg);background:var(--panel)}
+.chat-pull-refresh-label{font-size:11px;font-weight:650;letter-spacing:.005em}
 .chat-pull-refresh.ready{color:var(--head)}
+.chat-pull-refresh.ready .chat-pull-refresh-pill,.chat-pull-refresh.refreshing .chat-pull-refresh-pill{opacity:1;transform:translateY(0) scale(1)}
+.chat-pull-refresh.refreshing .chat-pull-refresh-icon{border-color:transparent;border-top-color:currentColor;border-right-color:currentColor;animation:chatRefreshSpin .7s linear infinite}
+.chat-pull-refresh.refreshing .chat-pull-refresh-icon::before{display:none}
 #chatView.open{display:flex}
 
 #chatMessages{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 0 16px}
@@ -601,7 +608,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 #chatMessages{order:2;touch-action:pan-y}
 #chatView .chat-pull-refresh:not(.chat-pull-refresh-bottom){order:1}
 #chatView .chat-pull-refresh.refreshing{color:var(--head)}
-#chatView .chat-pull-refresh.refreshing::before{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:chatRefreshSpin .7s linear infinite}
+#chatView .chat-pull-refresh-bottom .chat-pull-refresh-pill{margin-top:0;transform:translateY(8px) scale(.94)}
+#chatView .chat-pull-refresh-bottom.ready .chat-pull-refresh-pill,#chatView .chat-pull-refresh-bottom.refreshing .chat-pull-refresh-pill{transform:translateY(0) scale(1)}
 @keyframes chatRefreshSpin{to{transform:rotate(360deg)}}
 .chat-message.deleted{background:rgba(237,66,69,.10);border-left:3px solid #ed4245;border-radius:6px}
 .chat-message.deleted .chat-deleted{color:#ed4245;font-style:normal;font-weight:700}
@@ -641,9 +649,9 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
     <div class="welcome" id="empty"></div>
     <div id="log"></div>
     <section id="chatView" aria-label="Channel chat">
-      <div id="chatPullRefresh" class="chat-pull-refresh" aria-live="polite">Pull down to refresh</div>
+      <div id="chatPullRefresh" class="chat-pull-refresh" aria-live="polite"><span class="chat-pull-refresh-pill"><span class="chat-pull-refresh-icon" aria-hidden="true"></span><span class="chat-pull-refresh-label">Pull down to refresh</span></span></div>
       <div id="chatMessages" aria-live="polite"></div>
-      <div id="chatPullRefreshBottom" class="chat-pull-refresh chat-pull-refresh-bottom" aria-live="polite">Pull up to refresh</div>
+      <div id="chatPullRefreshBottom" class="chat-pull-refresh chat-pull-refresh-bottom" aria-live="polite"><span class="chat-pull-refresh-pill"><span class="chat-pull-refresh-icon" aria-hidden="true"></span><span class="chat-pull-refresh-label">Pull up to refresh</span></span></div>
     </section>
     <div id="preview" hidden></div>
   </div>
@@ -851,7 +859,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.255c490f8a73c9f7">DEV BUILD 2027.01.02.255c490f8a73c9f7</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.5cad9d87ff4d1970">DEV BUILD 2027.01.02.255c490f8a73c9f7</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3338,10 +3346,12 @@ $('impfile').onchange=async e=>{
       if(!indicator)return;
       const active=pullActive&&pullEdge===edge;
       const visible=pullRefreshing&&pullEdge===edge;
-      indicator.style.height=(visible?44:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
-      indicator.textContent=pullRefreshing?'Refreshing…':pullDistance>=PULL_REFRESH_THRESHOLD?'Release to refresh':edge==='bottom'?'Pull up to refresh':'Pull down to refresh';
+      indicator.style.height=(visible?48:active?Math.min(PULL_REFRESH_THRESHOLD,pullDistance*.72):0)+'px';
+      const label=indicator.querySelector('.chat-pull-refresh-label');
+      if(label)label.textContent=pullRefreshing?'Loading new messages…':active&&pullDistance>=PULL_REFRESH_THRESHOLD?'Release to load new messages':edge==='bottom'?'Pull up for new messages':'Pull down for new messages';
       indicator.classList.toggle('ready',active&&pullDistance>=PULL_REFRESH_THRESHOLD);
       indicator.classList.toggle('refreshing',pullRefreshing&&pullEdge===edge);
+      indicator.setAttribute('aria-busy',String(pullRefreshing&&pullEdge===edge));
     });
   };
   const atTop=()=>messages.scrollTop<=1;

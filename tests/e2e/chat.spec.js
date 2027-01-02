@@ -206,6 +206,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await page.locator('#mToken [data-close]').click();
 
   await expect(page.locator('#chatMessages')).toContainText('Historical message');
+  await expect(page.locator('#chatbtn')).toHaveClass(/live-disconnected/);
+  await page.locator('#chatbtn').click();
   await expect(page.locator('#chatbtn')).toHaveClass(/live-connected/);
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
   const connectedRequestCount = historyRequests;
@@ -221,6 +223,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   });
   await expect.poll(async () => Number.parseFloat(await page.locator('#chatPullRefreshBottom').evaluate(el => getComputedStyle(el).height))).toBeGreaterThan(64);
   await expect.poll(async () => Number.parseFloat(await page.locator('#chatPullRefreshBottom').evaluate(el => getComputedStyle(el).height))).toBeLessThan(66);
+  await expect(page.locator('#chatMessages')).toHaveCSS('transform', /matrix\(1, 0, 0, 1, 0, -64\.8\)/);
   await page.locator('#chatMessages').evaluate(el => { const point = new Touch({ identifier: 4, target: el, clientX: 20, clientY: 100 }); el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [point] })); });
   await expect.poll(() => historyRequests).toBe(bottomPullCount + 1);
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);

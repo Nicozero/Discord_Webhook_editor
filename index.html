@@ -884,7 +884,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
   <div class="acts"><button class="ghost danger" id="tokforget">Forget token</button><button class="ghost" id="tokclear">Clear saved emoji</button><button class="ghost" data-close>Close</button><button id="tokgo">Connect</button><button id="tokload" hidden>Load selected</button></div>
 </div></div>
 
-<div id="build-version" class="build-version" title="Development build 2027.01.02.56b659a0e917abed">DEV BUILD 2027.01.02.56b659a0e917abed</div>
+<div id="build-version" class="build-version" title="Development build 2027.01.02.5f50401cb9ee822f">DEV BUILD 2027.01.02.5f50401cb9ee822f</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -3118,8 +3118,14 @@ $('impfile').onchange=async e=>{
     const task=(async()=>{
       try{
         const user=await api('/users/'+userId,auth);
-        if(user&&user.id){users.set(userId,user);userLookupDone.add(userId)}
-      }catch(e){}
+        if(user&&user.id){
+          users.set(userId,user);userLookupDone.add(userId);
+          if(user.primary_guild){
+            records.forEach(message=>{if(message.author&&message.author.id===userId)message.author=Object.assign({},message.author,{primary_guild:user.primary_guild})});
+            writeChatCache();renderMessages(true);
+          }
+        }
+      }catch(e){if(typeof addActivity==='function')addActivity('User profile lookup failed',errMsg(e),'pending',{operation:'Fetch user profile and Server Tag',userId,httpStatus:e&&e.status||null,discordCode:e&&e.discordCode!==undefined?e.discordCode:null})}
       finally{userLookupPromises.delete(userId)}
     })();
     userLookupPromises.set(userId,task);

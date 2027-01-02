@@ -76,7 +76,7 @@
     current.onopen=()=>{if(generation!==connectionGeneration||stopped)return;connecting=false;gatewayStage='awaiting-hello';status.textContent='Gateway connected; waiting for Hello…'};
     current.onmessage=event=>{
       if(generation!==connectionGeneration||stopped)return;
-      let packet;try{packet=JSON.parse(event.data)}catch(e){status.textContent='Received an unreadable Gateway packet.';return}
+      let packet;try{packet=JSON.parse(event.data)}catch(e){status.textContent='Received an unreadable Gateway packet.';if(typeof addActivity==='function')addActivity('Gateway packet could not be parsed','Discord sent a WebSocket frame that was not valid JSON.','bad',{transport:'websocket',stage:gatewayStage,causeName:e&&e.name||'SyntaxError',causeMessage:String(e&&e.message||'').slice(0,300)});return}
       if(packet.s!==undefined&&packet.s!==null)sequence=packet.s;
       switch(packet.op){
         case 10:{
@@ -146,7 +146,7 @@
         case 11:heartbeatOutstanding=false;break;
       }
     };
-    current.onerror=()=>{if(generation===connectionGeneration&&!stopped)status.textContent='Gateway network error; waiting for reconnect…'};
+    current.onerror=()=>{if(generation===connectionGeneration&&!stopped){status.textContent='Gateway network error; waiting for reconnect…';if(typeof addActivity==='function')addActivity('Gateway WebSocket error','The browser reported a Gateway transport error.','bad',{transport:'websocket',stage:gatewayStage,readyState:current.readyState})}};
     current.onclose=event=>{
       if(generation!==connectionGeneration||stopped)return;
       const lastHeartbeatInterval=heartbeatInterval;
@@ -204,7 +204,12 @@
   }
   window.addEventListener('whsender:chat-open',e=>{
     const d=e.detail||{};if(d.channelId)channelInput.value=d.channelId;
-    if(stopped)start();
+    if(store&&store.chatLiveAutoConnect===true&&stopped)start();
+  });
+  window.addEventListener('whsender:live-auto-connect',e=>{
+    if(store)store.chatLiveAutoConnect=!!(e.detail&&e.detail.enabled);
+    if(typeof save==='function')save();
+    if(store&&store.chatLiveAutoConnect===true&&stopped&&channelInput.value.trim())start();
   });
   window.addEventListener('whsender:gateway-toggle',()=>stopped?start():stop());
   contentIntent.addEventListener('change',()=>emit('whsender:gateway-config-changed',{messageContent:contentIntent.checked}));

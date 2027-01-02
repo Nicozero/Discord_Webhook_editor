@@ -234,7 +234,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#preview')).toBeVisible();
   await page.locator('#message').fill('');
   await expect(page.locator('#preview')).toBeHidden();
-  await expect(page.locator('#chatMessages .chat-badge.role')).toHaveText('ROLE · Admin');
+  await expect(page.locator('#chatMessages .chat-badge.role')).toHaveCount(0);
   await expect(page.locator('#chatMessages .chat-badge.app').first()).toHaveText('APP');
   await expect(page.locator('#chatMessages .chat-badge.app').first()).toHaveCSS('background-color', 'rgb(78, 80, 88)');
   await expect(page.locator('#chatMessages .chat-badge.app').nth(1)).toHaveCSS('background-color', 'rgb(36, 128, 70)');

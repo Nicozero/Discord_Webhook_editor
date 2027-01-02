@@ -479,10 +479,11 @@
         const row=el('div',{class:'bot-channel-row'}),info=el('div',{class:'bot-channel-info'});
         info.append(el('b',{text:'# '+channel.name}),el('small',{text:channel.type===5?'Announcement':channel.type===15?'Forum':channel.type===16?'Media':'Text'}));
         const count=group.webhooks?group.webhooks.filter(w=>w.channel_id===channel.id).length:null;
-        const indicator=el('span',{class:'bot-webhook-state '+(group.webhooks?'available':'unknown'),text:group.webhooks?(count?'Webhook available · '+count:'Webhook available · none found'):'Availability unknown · Manage Webhooks required'});
+        const indicator=el('span',{class:'bot-webhook-state '+(group.webhooks?'available':'unknown'),text:group.webhooks?'Manage Webhooks available · '+count+' existing':'Could not verify · check permissions or General Log'});
         const actions=el('div',{class:'bot-channel-actions'});
         const create=el('button',{type:'button',class:'ghost',text:'Create bot webhook'});
-        create.disabled=!group.webhooks;
+        create.disabled=false;
+        create.title=group.webhooks?'Create a webhook in this channel':'Try creating a webhook; Discord will check the bot permission';
         create.addEventListener('click',()=>createBotWebhook(group,channel,create));
         const hide=el('button',{type:'button',class:'ghost',text:'Hide'});hide.addEventListener('click',()=>setChannelHidden(channel.id,true));
         actions.append(create,hide);row.append(info,indicator,actions);section.append(row);

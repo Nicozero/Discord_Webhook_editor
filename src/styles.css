@@ -611,3 +611,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--link);outl
 /* Keep mention suggestions above the composer in both desktop and mobile layouts. */
 .inwrap{isolation:isolate}
 .mention-picker{z-index:80}
+
+
+/* Seamless bottom pull-to-refresh: the timeline itself follows the finger. */
+#chatView{position:relative;isolation:isolate}
+#chatMessages{position:absolute;inset:0;z-index:2;width:100%;transition:transform .24s cubic-bezier(.22,1,.36,1);will-change:transform}
+#chatMessages.pull-dragging{transition:none}
+#chatView .chat-pull-refresh{position:absolute;left:0;right:0;z-index:3;height:0;flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.025),transparent)}
+#chatView #chatPullRefresh{top:0;bottom:auto}
+#chatView #chatPullRefreshBottom{bottom:0;top:auto;align-items:flex-end;background:linear-gradient(0deg,rgba(0,0,0,.035),transparent)}
+#chatView .chat-pull-refresh-bottom .chat-pull-refresh-pill{margin:0 0 7px;transform:translateY(8px) scale(.94)}
+#chatView .chat-pull-refresh-bottom.ready .chat-pull-refresh-pill,#chatView .chat-pull-refresh-bottom.refreshing .chat-pull-refresh-pill{transform:translateY(0) scale(1)}

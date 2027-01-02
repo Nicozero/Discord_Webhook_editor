@@ -6,7 +6,7 @@
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set();
   let opened=true,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
-  let hasLoadedHistory=false,refreshingLatest=false,lastScrollTop=0,liveConnected=false,pullStartY=0,pullDistance=0,pullActive=false,pullRefreshing=false,mentionTimer=0,mentionRange=null,mentionItems=[],mentionIndex=0;
+  let hasLoadedHistory=false,refreshingLatest=false,lastScrollTop=0,liveConnected=false,pullStartY=0,pullStartScrollTop=0,pullDistance=0,pullActive=false,pullRefreshing=false,mentionTimer=0,mentionRange=null,mentionItems=[],mentionIndex=0;
   const snowflake=/^\d{17,20}$/;
   const botReady=()=>!!(auth&&auth.startsWith('Bot '));
   const selected=()=>curWh&&curWh();
@@ -350,13 +350,13 @@
     const top=atTop(),bottom=atBottom();
     if(!top&&!bottom)return;
     pullEdge=top&&bottom?'auto':top?'top':'bottom';
-    pullStartY=e.touches[0].clientY;pullDistance=0;pullActive=true;paintPull();
+    pullStartY=e.touches[0].clientY;pullStartScrollTop=messages.scrollTop;pullDistance=0;pullActive=true;paintPull();
   },{passive:true});
   messages.addEventListener('touchmove',e=>{
     if(!pullActive||!e.touches||!e.touches[0])return;
     const delta=e.touches[0].clientY-pullStartY;
     if(pullEdge==='auto'&&delta!==0)pullEdge=delta>0?'top':'bottom';
-    if((pullEdge==='top'&&!atTop())||(pullEdge==='bottom'&&!atBottom())){
+    if((pullEdge==='top'&&messages.scrollTop>pullStartScrollTop+2)||(pullEdge==='bottom'&&messages.scrollTop<pullStartScrollTop-2)){
       pullActive=false;pullDistance=0;paintPull();return;
     }
     pullDistance=Math.max(0,pullEdge==='top'?delta:-delta);

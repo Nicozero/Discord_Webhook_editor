@@ -112,6 +112,14 @@ assert.match(html, /id="chatbtn"/);
 assert.match(html, /whsender:message-create/);
 assert.match(html, /whsender:message-update/);
 assert.match(html, /whsender:message-delete-bulk/);
+assert.match(html, /MESSAGE_POLL_VOTE_ADD/);
+assert.match(html, /whsender:poll-vote/);
+assert.match(html, /members\/search\?query=/);
+assert.match(html, /if\(embedOn\)showPanel\('emb'\);else if\(btnOn\)showPanel\('btn'\);else hidePanels\(\)/);
+assert.doesNotMatch(html, /ROLE · /, 'roles should style names, not appear as server-tag badges');
+assert.match(html, /text:'\(deleted\)'/);
+assert.match(html, /\.chat-message\.deleted/);
+assert.match(html, /mention-open/);
 assert.match(html, /chat-badge/);
 assert.match(html, /roleColor/);
 

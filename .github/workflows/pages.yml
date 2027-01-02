@@ -120,12 +120,12 @@ jobs:
           EXPERIMENTAL_SHA: ${{ steps.resolve.outputs.experimental_sha }}
         run: |
           marker="site/deployment-revision.txt"
-          printf 'main=%s\\nbeta=%s\\nexperimental=%s\\n' "$MAIN_SHA" "$BETA_SHA" "$EXPERIMENTAL_SHA" > "$marker"
+          printf 'main=%s\nbeta=%s\nexperimental=%s\n' "$MAIN_SHA" "$BETA_SHA" "$EXPERIMENTAL_SHA" > "$marker"
 
           current="$(mktemp)"
-          if curl --fail --silent --show-error --location \\
-            -H 'Cache-Control: no-cache' \\
-            "$PAGES_BASE_URL/deployment-revision.txt?check=$GITHUB_RUN_ID" \\
+          if curl --fail --silent --show-error --location \
+            -H 'Cache-Control: no-cache' \
+            "$PAGES_BASE_URL/deployment-revision.txt?check=$GITHUB_RUN_ID" \
             --output "$current" 2>/dev/null; then
             if cmp --silent "$marker" "$current"; then
               echo "The exact main/beta/experimental revision is already live; skipping duplicate deployment."

@@ -471,7 +471,7 @@
     for(const user of users.values()){
       if(user&&user.id){
         const name=user.global_name||user.username||'';
-        if(name&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
+        if(name&&!peopleById.has(user.id)&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
           peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
       }
     }

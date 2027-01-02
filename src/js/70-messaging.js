@@ -12,6 +12,8 @@ msg.addEventListener('keydown',e=>{
     if(lr){e.preventDefault();lr._act.edit();lr.scrollIntoView({block:'nearest'})}
     return;
   }
+  const mentionPicker=$('mentionPicker');
+  if(e.key==='Enter'&&!e.shiftKey&&mentionPicker&&!mentionPicker.hidden)return;
   if(e.key!=='Enter')return;
   e.preventDefault();if(e.shiftKey||isTouch())document.execCommand('insertLineBreak');else send();
 });

@@ -12,6 +12,7 @@ function isAllowedRoute(method, pathname) {
       pathname === "/api/v10/gateway/bot" ||
       pathname === "/api/v10/users/@me" ||
       pathname === "/api/v10/users/@me/guilds" ||
+      new RegExp("^/api/v10/users/" + SNOWFLAKE + "$").test(pathname) ||
       new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "(?:/(?:channels|emojis|stickers))?$").test(pathname) ||
       new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "/members/" + SNOWFLAKE + "$").test(pathname) ||
       new RegExp("^/api/v10/guilds/" + SNOWFLAKE + "/members/search$").test(pathname) ||

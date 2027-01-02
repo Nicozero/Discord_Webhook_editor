@@ -48,14 +48,33 @@
     try{members.set(key,await api('/guilds/'+guildId+'/members/'+userId,auth))}
     catch(e){members.set(key,null)}
   }
+  const userLookups=new Set();
+  async function ensureUser(userId){
+    if(!userId||!botReady())return;
+    const cached=users.get(userId);
+    if(cached&&cached.primary_guild||userLookups.has(userId))return;
+    userLookups.add(userId);
+    try{
+      const user=await api('/users/'+userId,auth);
+      if(user&&user.id)users.set(userId,user);
+    }catch(e){}
+  }
   async function enrichMembers(list,guildId,version){
-    if(!guildId||!botReady())return;
-    await ensureRoles(guildId);
-    const ids=[...new Set(list.filter(m=>m.author&&m.author.id&&!m.webhook_id&&!(m.member&&Array.isArray(m.member.roles))).map(m=>m.author.id))].filter(id=>!members.has(guildId+':'+id));
+    if(!botReady())return;
+    if(guildId)await ensureRoles(guildId);
+    const ids=[...new Set(list.filter(m=>m.author&&m.author.id&&!m.webhook_id).map(m=>m.author.id))];
     let cursor=0;
-    const worker=async()=>{while(cursor<ids.length){const id=ids[cursor++];await ensureMember(guildId,id)}};
+    const worker=async()=>{
+      while(cursor<ids.length){
+        const id=ids[cursor++],memberKey=guildId+':'+id;
+        await Promise.all([
+          guildId&&!members.has(memberKey)&&!list.some(m=>m.author&&m.author.id===id&&m.member&&Array.isArray(m.member.roles))?ensureMember(guildId,id):Promise.resolve(),
+          ensureUser(id)
+        ]);
+      }
+    };
     await Promise.all([worker(),worker(),worker()]);
-    if(version===generation&&activeGuild===guildId)renderMessages(true);
+    if(version===generation&&(!guildId||activeGuild===guildId))renderMessages(true);
   }
   function resolveMention(type,id){
     if(type==='role'){
@@ -107,11 +126,10 @@
     });
   }
   function serverTagFor(m){
-    const member=memberFor(m),author=m.author||{},user=member&&member.user;
-    const knownAuthor=author.primary_guild?author:[...records.values()].map(item=>item.author).find(candidate=>candidate&&candidate.id===author.id&&candidate.primary_guild);
-    const cachedUser=users.get(author.id);
-    const primary=(knownAuthor&&knownAuthor.primary_guild)||(user&&user.primary_guild)||(cachedUser&&cachedUser.primary_guild);
-    return primary&&primary.identity_enabled===true&&primary.identity_guild_id&&primary.tag?primary:null;
+    const member=memberFor(m),author=m.author||{},cachedUser=users.get(author.id);
+    const primary=(cachedUser&&cachedUser.primary_guild)||(author.primary_guild)||(member&&member.user&&member.user.primary_guild);
+    if(!primary||primary.identity_enabled!==true||!primary.identity_guild_id||!primary.tag)return null;
+    return primary;
   }
   function attachWebhookActions(row,m){
     const webhook=selected(),url=webhook&&webhook.url||'',match=/\/webhooks\/(\d+)\/([^/?#]+)/.exec(url);
@@ -255,8 +273,12 @@
     say('Loading the latest messages…');
     emit('whsender:chat-open',{channelId:channel,guildId:activeGuild});
     try{
-      const list=await api('/channels/'+channel+'/messages?limit=50',auth);
+      const [list,channelInfo]=await Promise.all([
+        api('/channels/'+channel+'/messages?limit=50',auth),
+        activeGuild?Promise.resolve(null):api('/channels/'+channel,auth).catch(()=>null)
+      ]);
       if(version!==generation)return;
+      if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
       list.forEach(m=>{if(m.author&&m.author.id)users.set(m.author.id,m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       beforeId=list.length?list[list.length-1].id:'';
@@ -309,20 +331,34 @@
     emit('whsender:gateway-toggle');
   });
   const PULL_REFRESH_THRESHOLD=72;
+  const pullIndicators={top:pullIndicator,bottom:$('chatPullRefreshBottom')};
+  let pullEdge='top';
   const paintPull=()=>{
-    if(!pullIndicator)return;
-    pullIndicator.style.height=(pullActive?Math.min(pullDistance,PULL_REFRESH_THRESHOLD):0)+'px';
-    pullIndicator.textContent=pullRefreshing?'Refreshing…':pullDistance>=PULL_REFRESH_THRESHOLD?'Release to refresh':'Pull down to refresh';
-    pullIndicator.classList.toggle('ready',pullDistance>=PULL_REFRESH_THRESHOLD);
+    Object.entries(pullIndicators).forEach(([edge,indicator])=>{
+      if(!indicator)return;
+      const active=pullActive&&pullEdge===edge;
+      indicator.style.height=(active?Math.min(pullDistance,PULL_REFRESH_THRESHOLD):0)+'px';
+      indicator.textContent=pullRefreshing?'Refreshing…':pullDistance>=PULL_REFRESH_THRESHOLD?'Release to refresh':edge==='bottom'?'Pull up to refresh':'Pull down to refresh';
+      indicator.classList.toggle('ready',active&&pullDistance>=PULL_REFRESH_THRESHOLD);
+      indicator.classList.toggle('refreshing',pullRefreshing&&pullEdge===edge);
+    });
   };
+  const atTop=()=>messages.scrollTop<=1;
+  const atBottom=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<=2;
   messages.addEventListener('touchstart',e=>{
-    if(refreshingLatest||messages.scrollTop>0||!e.touches||!e.touches[0])return;
+    if(refreshingLatest||!e.touches||!e.touches[0])return;
+    if(atBottom()){pullEdge='bottom';}
+    else if(atTop()){pullEdge='top';}
+    else return;
     pullStartY=e.touches[0].clientY;pullDistance=0;pullActive=true;paintPull();
   },{passive:true});
   messages.addEventListener('touchmove',e=>{
     if(!pullActive||!e.touches||!e.touches[0])return;
-    if(messages.scrollTop>0){pullActive=false;pullDistance=0;paintPull();return;}
-    pullDistance=Math.max(0,e.touches[0].clientY-pullStartY);
+    if((pullEdge==='top'&&!atTop())||(pullEdge==='bottom'&&!atBottom())){
+      pullActive=false;pullDistance=0;paintPull();return;
+    }
+    const delta=e.touches[0].clientY-pullStartY;
+    pullDistance=Math.max(0,pullEdge==='top'?delta:-delta);
     if(pullDistance>0)e.preventDefault();
     paintPull();
   },{passive:false});
@@ -395,20 +431,23 @@
     const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);composer.focus();closeMentionPicker();
     if(typeof updatePreview==='function')updatePreview();
   }
+  function scheduleMentionSuggestions(){
+    if(mentionTimer)clearTimeout(mentionTimer);
+    mentionRequestId++;
+    mentionTimer=setTimeout(refreshMentionSuggestions,70);
+  }
   async function refreshMentionSuggestions(){
     const requestId=++mentionRequestId;
-    if(!composer||!mentionPicker||!botReady()||!activeGuild)return closeMentionPicker();
+    if(!composer||!mentionPicker||!botReady())return closeMentionPicker();
     const selection=window.getSelection();
     if(!selection||!selection.rangeCount||!composer.contains(selection.anchorNode))return closeMentionPicker();
     const caret=selection.getRangeAt(0);
     if(!caret.collapsed)return closeMentionPicker();
-    const prefix=caret.cloneRange();
-    prefix.selectNodeContents(composer);
+    const prefix=caret.cloneRange();prefix.selectNodeContents(composer);
     try{prefix.setEnd(caret.startContainer,caret.startOffset)}catch(e){return closeMentionPicker()}
-    const before=prefix.toString(),match=/@([\p{L}\p{N}_ .-]{0,32})$/u.exec(before);
+    const before=prefix.toString(),match=/@([\\p{L}\\p{N}_ .-]{0,32})$/u.exec(before);
     if(!match)return closeMentionPicker();
-    const startOffset=before.length-match[0].length;
-    const walker=document.createTreeWalker(composer,NodeFilter.SHOW_TEXT);
+    const startOffset=before.length-match[0].length,walker=document.createTreeWalker(composer,NodeFilter.SHOW_TEXT);
     let node,remaining=startOffset,startNode=null,startNodeOffset=0;
     while((node=walker.nextNode())){
       const length=node.textContent.length;
@@ -417,30 +456,51 @@
     }
     if(!startNode)return closeMentionPicker();
     const replacement=document.createRange();
-    replacement.setStart(startNode,startNodeOffset);
-    replacement.setEnd(caret.startContainer,caret.startOffset);
+    try{replacement.setStart(startNode,startNodeOffset);replacement.setEnd(caret.startContainer,caret.startOffset)}catch(e){return closeMentionPicker()}
     mentionRange=replacement;
-    const query=match[1].trim().toLowerCase();
+    const query=match[1].trim().toLocaleLowerCase();
+    const peopleById=new Map();
+    for(const [key,member] of members.entries()){
+      if(member&&member.user&&(!activeGuild||key.startsWith(activeGuild+':'))){
+        const user=member.user,name=member.nick||user.global_name||user.username||'';
+        if(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query))
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
+      }
+    }
+    for(const user of users.values()){
+      if(user&&user.id){
+        const name=user.global_name||user.username||'';
+        if(name&&(!query||name.toLocaleLowerCase().includes(query)||String(user.username||'').toLocaleLowerCase().includes(query)))
+          peopleById.set(user.id,{label:'@'+name+' · Member',token:'<@'+user.id+'>'});
+      }
+    }
     const roleList=[...(rolesByGuild.get(activeGuild)||new Map()).values()];
-    const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&r.name.toLowerCase().includes(query))
+    const roles=roleList.filter(r=>r&&r.id!==activeGuild&&typeof r.name==='string'&&(!query||r.name.toLocaleLowerCase().includes(query)))
       .sort((a,b)=>(b.position||0)-(a.position||0)).slice(0,6)
       .map(r=>({label:'@'+r.name+' · Role',token:'<@&'+r.id+'>'}));
-    let people=[];
-    if(query.length>=1){
+    const local=[...peopleById.values(),...roles].slice(0,8);
+    mentionItems=local;mentionIndex=0;paintMentionPicker();
+    if(query.length>=1&&activeGuild){
       try{
         const found=await api('/guilds/'+activeGuild+'/members/search?query='+encodeURIComponent(query)+'&limit=8',auth);
         if(requestId!==mentionRequestId)return;
         if(Array.isArray(found)){
           found.forEach(m=>{if(m.user){members.set(activeGuild+':'+m.user.id,m);users.set(m.user.id,m.user)}});
-          people=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>'}));
+          const remote=found.filter(m=>m.user).slice(0,8).map(m=>({label:'@'+(m.nick||m.user.global_name||m.user.username)+' · Member',token:'<@'+m.user.id+'>'}));
+          const combined=new Map([...remote,...mentionItems].map(item=>[item.token,item]));
+          mentionItems=[...combined.values()].slice(0,8);mentionIndex=0;paintMentionPicker();
         }
-      }catch(e){if(requestId!==mentionRequestId)return}
+      }catch(e){
+        if(requestId!==mentionRequestId)return;
+        if(!mentionItems.length)closeMentionPicker();
+      }
     }
-    if(requestId!==mentionRequestId)return;
-    mentionItems=[...people,...roles].slice(0,8);mentionIndex=0;paintMentionPicker();
   }
   if(composer){
-    composer.addEventListener('input',()=>{if(mentionTimer)clearTimeout(mentionTimer);mentionRequestId++;mentionTimer=setTimeout(refreshMentionSuggestions,100)});
+    composer.addEventListener('input',scheduleMentionSuggestions);
+    composer.addEventListener('keyup',e=>{if(e.key==='@'||e.key==='Backspace'||e.key===' '||e.key.length===1)scheduleMentionSuggestions()});
+    composer.addEventListener('compositionend',scheduleMentionSuggestions);
+    composer.addEventListener('focus',()=>{if(composer.textContent.endsWith('@'))scheduleMentionSuggestions()});
     composer.addEventListener('keydown',e=>{
       if(mentionPicker&&!mentionPicker.hidden&&mentionItems.length){
         if(e.key==='ArrowDown'){e.preventDefault();mentionIndex=(mentionIndex+1)%mentionItems.length;paintMentionPicker()}

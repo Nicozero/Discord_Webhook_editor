@@ -61,7 +61,6 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
     const webhook = {
       url: 'https://discord.com/api/webhooks/923456789012345678/fake-webhook-token',
       channelId,
-      guildId,
       whName: 'Test Webhook',
       channelName: 'test-channel',
       guildName: 'Test Guild'
@@ -149,6 +148,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: guildId, name: 'Test Guild', icon: null }]) });
     } else if (path === '/api/v10/gateway/bot') {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'wss://gateway.discord.gg' }) });
+    } else if (path === '/api/v10/channels/' + channelId) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: channelId, guild_id: guildId, name: 'test-channel' }) });
     } else if (path === '/api/v10/channels/' + channelId + '/messages') {
       if (url.searchParams.has('before')) {
         olderRequests++;
@@ -157,6 +158,8 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
         historyRequests++;
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(history) });
       }
+    } else if (path === '/api/v10/users/' + userId) {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: userId, username: 'role-user', global_name: 'Role User', primary_guild: { identity_guild_id: guildId, identity_enabled: true, tag: 'DISC', badge: 'test-badge' } }) });
     } else if (path === '/api/v10/guilds/' + guildId) {
       await route.fulfill({
         status: 200,
@@ -209,6 +212,14 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
     el.scrollTop = 0; touch('touchstart', 100); touch('touchmove', 190); touch('touchend', 190);
   });
   await expect.poll(() => historyRequests).toBe(connectedRequestCount + 1);
+  const bottomPullCount = historyRequests;
+  await page.locator('#chatMessages').evaluate(el => {
+    const touch = (type, y) => { const point = new Touch({ identifier: 4, target: el, clientX: 20, clientY: y }); el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] })); };
+    el.scrollTop = el.scrollHeight; touch('touchstart', 190); touch('touchmove', 100);
+  });
+  await expect(page.locator('#chatPullRefreshBottom')).toHaveCSS('height', '72px');
+  await page.locator('#chatMessages').evaluate(el => { const point = new Touch({ identifier: 4, target: el, clientX: 20, clientY: 100 }); el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], changedTouches: [point] })); });
+  await expect.poll(() => historyRequests).toBe(bottomPullCount + 1);
   await expect(page.locator('#chatLiveBtn, #chatRefresh, #chatOlder, #chatClose, #chatContentIntent, #chatConnection, #chatStatus, #logbtn, #setbtn2')).toHaveCount(0);
   await page.locator('#message').click();
   await page.locator('#message').pressSequentially('@Role');

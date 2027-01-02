@@ -11,7 +11,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       id: '623456789012345678',
       channel_id: channelId,
       guild_id: guildId,
-      author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false, primary_guild: { identity_guild_id: guildId, identity_enabled: true, tag: 'DISC', badge: 'test-badge' } },
+      author: { id: userId, username: 'role-user', global_name: 'Role User', avatar: null, bot: false },
       content: 'Historical message <@423456789012345678> <@&323456789012345678>',
       timestamp: '2027-01-01T10:00:00.000Z',
       edited_timestamp: '2027-01-01T10:01:00.000Z',

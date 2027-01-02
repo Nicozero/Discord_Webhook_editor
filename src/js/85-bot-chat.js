@@ -5,6 +5,12 @@
   if(!feed||!view||!button||!messages)return;
 
   const records=new Map(),rolesByGuild=new Map(),members=new Map(),users=new Map(),deletedIds=new Set();
+  function cacheAuthor(author){
+    if(!author||!author.id)return;
+    const cached=users.get(author.id);
+    const value=cached&&cached.primary_guild&&author.primary_guild===undefined?Object.assign({},author,{primary_guild:cached.primary_guild}):author;
+    users.set(author.id,value);
+  }
   let opened=true,activeChannel='',activeGuild='',beforeId='',loading=false,canLoadOlder=false,generation=0;
   let hasLoadedHistory=false,refreshingLatest=false,lastScrollTop=0,liveConnected=false,pullStartY=0,pullStartScrollTop=0,pullDistance=0,pullActive=false,pullRefreshing=false,mentionTimer=0,mentionRange=null,mentionItems=[],mentionIndex=0;
   const snowflake=/^\d{17,20}$/;
@@ -256,7 +262,7 @@
   function mergeMessage(m){
     if(!m||!m.id||m.channel_id!==activeChannel)return;
     const old=records.get(m.id)||{};
-    if(m.author&&m.author.id)users.set(m.author.id,m.author);
+    cacheAuthor(m.author);
     const next=Object.assign({},old,m);
     if(old.deleted||deletedIds.has(m.id))next.deleted=true;
     records.set(m.id,next);
@@ -285,7 +291,7 @@
       if(version!==generation)return;
       if(!activeGuild&&channelInfo&&channelInfo.guild_id)activeGuild=channelInfo.guild_id;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{if(m.author&&m.author.id)users.set(m.author.id,m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       beforeId=list.length?list[list.length-1].id:'';
       canLoadOlder=list.length===50;
       hasLoadedHistory=true;
@@ -302,7 +308,7 @@
       const list=await api('/channels/'+activeChannel+'/messages?limit=50&before='+encodeURIComponent(oldest),auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{if(m.author&&m.author.id)users.set(m.author.id,m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id),next=Object.assign({},m,old||{});if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       if(list.length)beforeId=list[list.length-1].id;
       canLoadOlder=list.length===50;
       renderMessages(true);
@@ -319,7 +325,7 @@
       const list=await api('/channels/'+activeChannel+'/messages?limit=50',auth);
       if(version!==generation)return;
       if(!Array.isArray(list))throw new Error('Discord returned an unexpected message list.');
-      list.forEach(m=>{if(m.author&&m.author.id)users.set(m.author.id,m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
+      list.forEach(m=>{cacheAuthor(m.author);const old=records.get(m.id)||{},next=Object.assign({},old,m);if(deletedIds.has(m.id))next.deleted=true;records.set(m.id,next)});
       renderMessages(true);
       if(activeGuild)enrichMembers(list,activeGuild,version);
     }catch(e){if(version===generation)say(errMsg(e))}

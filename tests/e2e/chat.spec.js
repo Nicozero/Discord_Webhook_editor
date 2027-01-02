@@ -59,6 +59,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   let historyRequests = 0;
   let olderRequests = 0;
   const replyRequests = [];
+  const webhookReplyRequests = [];
 
   await page.addInitScript(({ guildId, channelId }) => {
     const webhook = {
@@ -129,6 +130,16 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
       }
     };
   }, { guildId, channelId });
+
+  await page.route('https://discord.com/api/webhooks/923456789012345678/fake-webhook-token?wait=true', async route => {
+    const payload = route.request().postDataJSON();
+    webhookReplyRequests.push(payload);
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: '923456789012345671', channel_id: channelId, guild_id: guildId,
+      webhook_id: '923456789012345678', author: { id: '923456789012345678', username: 'Test Webhook', bot: true },
+      content: payload.content, timestamp: '2027-01-02T04:00:00.000Z', attachments: [], embeds: [], components: []
+    }) });
+  });
 
   await page.route('https://discord.com/api/webhooks/923456789012345678/fake-webhook-token/messages/**', async route => {
     const method = route.request().method();
@@ -236,6 +247,7 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#chatbtn')).toHaveText('LIVE');
   await page.locator('#setbtn').click();
   await expect(page.locator('#chatLiveAutoConnect')).not.toBeChecked();
+  await expect(page.locator('#chatQuickReplyDefault')).toHaveValue('bot');
   await page.locator('#botChannelsLoad').click();
   await expect(page.locator('#botChannelsList')).toContainText('# test-channel');
   await expect(page.locator('#botChannelsList')).toContainText('Manage Webhooks available · 0 existing');
@@ -377,9 +389,12 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await chatEditor.fill('Edited from chat context menu');
   await page.locator('#chatMessages .chat-inline-actions').getByText('Save').click();
   await expect(page.locator('#chatMessages')).toContainText('Edited from chat context menu');
-  await page.locator('#chatMessages .chat-message').filter({ hasText: 'Edited from chat context menu' }).click({ button: 'right' });
-  await expect(page.locator('#sheetlist')).toContainText('Reply');
-  await page.locator('#sheetlist').getByText('Reply', { exact: false }).click();
+  const editableWebhookMessage = page.locator('#chatMessages .chat-message[data-message-id="823456789012345679"]');
+  await editableWebhookMessage.click({ button: 'right' });
+  await expect(page.locator('#sheetlist .chat-reply-sender-row')).toContainText('Reply as Bot');
+  await expect(page.locator('#sheetlist .chat-reply-sender-row')).toContainText('Reply as Webhook');
+  await expect(page.locator('#sheetlist .chat-reply-sender-option')).toHaveCount(2);
+  await page.locator('#sheetlist').getByText('Reply as Bot', { exact: true }).click();
   await expect(page.locator('#chatReplyBar')).toBeVisible();
   await page.locator('#message').fill('Native reply test');
   await page.locator('#send').click();
@@ -391,7 +406,45 @@ test('bot chat refreshes by pull, resolves mentions, displays server tags and re
   await expect(page.locator('#chatReplyBar')).toBeHidden();
   await expect(page.locator('#chatMessages')).toContainText('Native reply test');
   await expect(page.locator('#chatMessages .chat-reply-reference')).toContainText('Edited from chat context menu');
-  await page.locator('#chatMessages .chat-message').filter({ hasText: 'Edited from chat context menu' }).click({ button: 'right' });
+
+  await page.locator('#setbtn').click();
+  await page.locator('#chatQuickReplyDefault').selectOption('webhook');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('whsender_quick_reply_sender_v1'))).toBe('webhook');
+  await page.locator('#mSettings [data-close]').click();
+  await editableWebhookMessage.evaluate(el => {
+    const touch = (type, x, y) => {
+      const point = new Touch({ identifier: 9, target: el, clientX: x, clientY: y });
+      el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
+    };
+    touch('touchstart', 220, 100);touch('touchmove', 120, 102);touch('touchend', 120, 102);
+  });
+  await expect(page.locator('#chatReplyLabel')).toContainText('Replying as Webhook');
+  await page.locator('#message').fill('Webhook quote reply test');
+  await page.locator('#send').click();
+  await expect.poll(() => webhookReplyRequests.length).toBe(1);
+  expect(webhookReplyRequests[0].content).toContain('> Edited from chat context menu');
+  expect(webhookReplyRequests[0].content).toContain('Webhook quote reply test');
+  expect(webhookReplyRequests[0]).toMatchObject({ allowed_mentions: { parse: [] } });
+  expect(webhookReplyRequests[0]).not.toHaveProperty('message_reference');
+  await expect(page.locator('#chatReplyBar')).toBeHidden();
+
+  await page.locator('#setbtn').click();
+  await page.locator('#chatQuickReplyDefault').selectOption('bot');
+  await page.locator('#mSettings [data-close]').click();
+  const keyboardReplyTarget = page.locator('#chatMessages .chat-message[data-message-id="823456789012345679"]');
+  await keyboardReplyTarget.focus();
+  await keyboardReplyTarget.press('r');
+  await expect(page.locator('#chatReplyLabel')).toContainText('Replying as Bot');
+  await page.locator('#message').fill('Keyboard native reply test');
+  await page.locator('#send').click();
+  await expect.poll(() => replyRequests.length).toBe(2);
+  expect(replyRequests[1]).toMatchObject({
+    content: 'Keyboard native reply test',
+    message_reference: { message_id: '823456789012345679', fail_if_not_exists: true }
+  });
+  await expect(page.locator('#chatReplyBar')).toBeHidden();
+
+  await editableWebhookMessage.click({ button: 'right' });
   await page.locator('#sheetlist').getByText('Delete Message').click();
   await expect(page.locator('#mDelete')).toHaveClass(/open/);
   await page.locator('#delgo').click();
